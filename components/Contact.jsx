@@ -2,13 +2,15 @@
 import { useState, useEffect } from 'react';
 import { Phone, Mail, MapPin, Clock, CheckCircle } from 'lucide-react';
 import { useSite } from '@/context/SiteContext';
+import { buildDirectWhatsappUrl } from '@/lib/whatsapp';
 
 export function Contact() {
   const { siteData, submitInquiry } = useSite();
-  const { brand, contact } = siteData;
+  const { brand, contact, notifications } = siteData;
 
   const methods = contact.contactMethods || ['WhatsApp', 'Llamada telefónica', 'Correo electrónico'];
-  const provinces = contact.provinces || ['Buenos Aires', 'Córdoba', 'Santa Fe', 'Entre Ríos', 'La Pampa', 'Otra'];
+  const provinces = contact.provinces || ['San Juan', 'Mendoza', 'San Luis', 'Córdoba', 'Otra provincia'];
+  const whatsappUrl = buildDirectWhatsappUrl(brand.whatsappNumber || brand.primaryPhone);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -17,6 +19,7 @@ export function Contact() {
     email: '',
     province: '',
     message: '',
+    wantsEmailCopy: true,
   });
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -36,17 +39,22 @@ export function Contact() {
     methodLower.includes('llamada') ||
     methodLower.includes('cel');
 
+  const canReceiveOptionalEmail =
+    Boolean(notifications?.enabledForContacts) &&
+    Boolean(notifications?.sendToCustomerEmail) &&
+    Boolean(formData.email.trim());
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
     if (!formData.phone.trim() && !formData.email.trim()) {
-      setErrorMsg('Por favor ingresá al menos un teléfono o correo electrónico de contacto.');
+      setErrorMsg('Ingresá al menos un teléfono o correo electrónico de contacto.');
       return;
     }
 
     if (requiresEmail && !formData.email.trim()) {
-      setErrorMsg(`Ingresá tu correo electrónico para contactarte por ${formData.preferredMethod}.`);
+      setErrorMsg(`Ingresá tu dirección de correo para contactarte por ${formData.preferredMethod}.`);
       return;
     }
 
@@ -71,6 +79,7 @@ export function Contact() {
         email: '',
         province: '',
         message: '',
+        wantsEmailCopy: true,
       });
     } catch {
       setErrorMsg('No se pudo registrar la consulta en este momento. Intentá nuevamente.');
@@ -94,8 +103,17 @@ export function Contact() {
                 <Phone className="w-6 h-6 text-amber-300" />
               </div>
               <div>
-                <h3 className="text-xl mb-2 text-emerald-900">Teléfono</h3>
-                {brand.primaryPhone && <p className="text-gray-700 text-lg">{brand.primaryPhone}</p>}
+                <h3 className="text-xl mb-2 text-emerald-900">Teléfono / WhatsApp</h3>
+                {brand.primaryPhone && (
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block text-emerald-800 hover:text-emerald-950 underline text-lg"
+                  >
+                    {brand.primaryPhone}
+                  </a>
+                )}
                 {brand.secondaryPhone && (
                   <p className="text-gray-700 text-lg">{brand.secondaryPhone}</p>
                 )}
@@ -173,7 +191,7 @@ export function Contact() {
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
-                    placeholder="Juan Pérez"
+                    placeholder="Nombre completo de la persona de contacto"
                   />
                 </div>
 
@@ -210,13 +228,13 @@ export function Contact() {
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
-                      placeholder="+54 9 11 1234-5678"
+                      placeholder="Número telefónico con código de área"
                     />
                   </div>
 
                   <div>
                     <label htmlFor="email" className="block text-gray-700 mb-2">
-                      Email {requiresEmail ? '*' : '(opcional)'}
+                      Correo electrónico {requiresEmail ? '*' : '(opcional)'}
                     </label>
                     <input
                       type="email"
@@ -225,10 +243,24 @@ export function Contact() {
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
-                      placeholder="juan@ejemplo.com"
+                      placeholder="Dirección de correo electrónico"
                     />
                   </div>
                 </div>
+
+                {canReceiveOptionalEmail && (
+                  <label className="flex items-center gap-2.5 bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2.5 text-sm text-emerald-950 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formData.wantsEmailCopy}
+                      onChange={(e) =>
+                        setFormData({ ...formData, wantsEmailCopy: e.target.checked })
+                      }
+                      className="w-4 h-4 accent-emerald-700"
+                    />
+                    <span>Recibir constancia de esta consulta en el correo ingresado</span>
+                  </label>
+                )}
 
                 <div>
                   <label htmlFor="province" className="block text-gray-700 mb-2">
@@ -261,7 +293,7 @@ export function Contact() {
                     value={formData.message}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                     className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
-                    placeholder="¿Qué variedad o cantidad de semillas necesitás para tu campaña?"
+                    placeholder="Detalle de la consulta comercial"
                   ></textarea>
                 </div>
 

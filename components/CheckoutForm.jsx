@@ -1,5 +1,5 @@
 "use client";
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { CheckCircle, MessageCircle, ShieldCheck } from 'lucide-react';
 import { useSite } from '@/context/SiteContext';
 import { useCart } from '@/context/CartContext';
@@ -10,31 +10,48 @@ export function CheckoutForm({ onOrderSuccess, compact = false }) {
   const { siteData, submitOrder } = useSite();
   const { cart, getTotalPrice, clearCart } = useCart();
 
-  const provinces = siteData.contact?.provinces || [
-    'Buenos Aires',
-    'Córdoba',
-    'Santa Fe',
-    'Entre Ríos',
-    'La Pampa',
-    'Otra provincia',
-  ];
+  const provinces = siteData.contact?.provinces || ['San Juan', 'Mendoza', 'San Luis', 'Córdoba', 'Otra provincia'];
+  const saleTypes = siteData.shop?.saleTypes || ['Venta Minorista', 'Venta Mayorista'];
+  const paymentMethods = siteData.shop?.paymentMethods || ['Transferencia bancaria', 'Efectivo / Contado'];
   const deliveryMethods = siteData.shop?.deliveryMethods || [
-    'Envío directo a campo / establecimiento',
-    'Retiro en punto de entrega cercano',
+    'Envío a domicilio / establecimiento',
+    'Retiro en punto de entrega',
   ];
 
   const [customer, setCustomer] = useState({
     name: '',
     phone: '',
     email: '',
-    province: provinces[0] || 'Buenos Aires',
+    province: provinces[0] || '',
     locality: '',
+    saleType: saleTypes[0] || '',
+    paymentMethod: paymentMethods[0] || '',
     deliveryMethod: deliveryMethods[0] || '',
     notes: '',
+    wantsEmailCopy: true,
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+
+  useEffect(() => {
+    setCustomer((prev) => ({
+      ...prev,
+      province: provinces.includes(prev.province) ? prev.province : provinces[0] || '',
+      saleType: saleTypes.includes(prev.saleType) ? prev.saleType : saleTypes[0] || '',
+      paymentMethod: paymentMethods.includes(prev.paymentMethod)
+        ? prev.paymentMethod
+        : paymentMethods[0] || '',
+      deliveryMethod: deliveryMethods.includes(prev.deliveryMethod)
+        ? prev.deliveryMethod
+        : deliveryMethods[0] || '',
+    }));
+  }, [provinces, saleTypes, paymentMethods, deliveryMethods]);
+
+  const canReceiveOptionalEmail =
+    Boolean(siteData.notifications?.enabledForSales) &&
+    Boolean(siteData.notifications?.sendToCustomerEmail) &&
+    Boolean(customer.email.trim());
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -86,8 +103,7 @@ export function CheckoutForm({ onOrderSuccess, compact = false }) {
           ¡Pedido #{confirmedOrder.order.orderNumber} Registrado!
         </h3>
         <p className="text-gray-700 leading-relaxed max-w-md mx-auto">
-          Ya reservamos el stock solicitado en nuestro sistema. Abrimos WhatsApp para que nuestro
-          equipo comercial coordine con vos la facturación y el despacho.
+          El stock solicitado quedó reservado en el sistema y se generó el resumen para finalizar la coordinación por WhatsApp.
         </p>
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-emerald-900">
           Total del pedido:{' '}
@@ -110,25 +126,25 @@ export function CheckoutForm({ onOrderSuccess, compact = false }) {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="flex items-center justify-between border-b border-amber-200 pb-3">
         <h3 className="text-2xl font-serif text-emerald-900 flex items-center">
-          Datos para el Despacho
+          Datos del Pedido y Entrega
           <InfoTooltip
             align="right"
-            title="¿Cómo funciona la compra online?"
-            text="Completás tus datos básicos de entrega. Al confirmar, el sistema descuenta automáticamente el stock reservado, guarda tu orden y abre WhatsApp con el resumen listo para coordinar pago y envío."
+            title="Proceso de confirmación"
+            text="Registra los datos del comprador, la modalidad de venta, pago y entrega, descuenta automáticamente las unidades del inventario y abre WhatsApp con la orden lista."
           />
         </h3>
       </div>
 
       <div>
         <label className="block text-sm text-gray-700 mb-1.5">
-          Nombre y Apellido / Razón Social *
+          Nombre y Apellido o Razón Social *
         </label>
         <input
           type="text"
           required
           value={customer.name}
           onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
-          placeholder="Ej: Establecimiento Don Carlos / Juan Pérez"
+          placeholder="Denominación del comprador o empresa"
           className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
         />
       </div>
@@ -141,19 +157,77 @@ export function CheckoutForm({ onOrderSuccess, compact = false }) {
             required
             value={customer.phone}
             onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
-            placeholder="+54 9 11 1234-5678"
+            placeholder="Número telefónico de contacto"
             className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
           />
         </div>
         <div>
-          <label className="block text-sm text-gray-700 mb-1.5">Email (opcional)</label>
+          <label className="block text-sm text-gray-700 mb-1.5">Correo electrónico (opcional)</label>
           <input
             type="email"
             value={customer.email}
             onChange={(e) => setCustomer({ ...customer, email: e.target.value })}
-            placeholder="compras@campo.com.ar"
+            placeholder="Correo opcional para comprobante"
             className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
           />
+        </div>
+      </div>
+
+      {canReceiveOptionalEmail && (
+        <label className="flex items-center gap-2.5 bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2.5 text-sm text-emerald-950 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={customer.wantsEmailCopy}
+            onChange={(e) => setCustomer({ ...customer, wantsEmailCopy: e.target.checked })}
+            className="w-4 h-4 accent-emerald-700"
+          />
+          <span>Recibir notificación de este pedido en el correo ingresado</span>
+        </label>
+      )}
+
+      <div className={compact ? 'space-y-4' : 'grid grid-cols-1 sm:grid-cols-2 gap-4'}>
+        <div>
+          <label className="block text-sm text-gray-700 mb-1.5 flex items-center">
+            Tipo de Venta *
+            <InfoTooltip
+              title="Modalidad comercial"
+              text="Indica bajo qué régimen comercial habilitado por administración se solicita la operación."
+            />
+          </label>
+          <select
+            required
+            value={customer.saleType}
+            onChange={(e) => setCustomer({ ...customer, saleType: e.target.value })}
+            className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none bg-white"
+          >
+            {saleTypes.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm text-gray-700 mb-1.5 flex items-center">
+            Medio de Pago *
+            <InfoTooltip
+              title="Forma de pago"
+              text="Selecciona el medio de pago preferido entre las opciones admitidas por administración."
+            />
+          </label>
+          <select
+            required
+            value={customer.paymentMethod}
+            onChange={(e) => setCustomer({ ...customer, paymentMethod: e.target.value })}
+            className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none bg-white"
+          >
+            {paymentMethods.map((pm) => (
+              <option key={pm} value={pm}>
+                {pm}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -174,13 +248,13 @@ export function CheckoutForm({ onOrderSuccess, compact = false }) {
           </select>
         </div>
         <div>
-          <label className="block text-sm text-gray-700 mb-1.5">Localidad / Partido *</label>
+          <label className="block text-sm text-gray-700 mb-1.5">Localidad / Departamento *</label>
           <input
             type="text"
             required
             value={customer.locality}
             onChange={(e) => setCustomer({ ...customer, locality: e.target.value })}
-            placeholder="Ej: Pergamino / Venado Tuerto"
+            placeholder="Ciudad o departamento de destino"
             className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
           />
         </div>
@@ -190,8 +264,8 @@ export function CheckoutForm({ onOrderSuccess, compact = false }) {
         <label className="block text-sm text-gray-700 mb-1.5 flex items-center">
           Modalidad de Entrega *
           <InfoTooltip
-            title="Logística y Retiro"
-            text="Podés solicitar entrega directa en tu campo mediante nuestra logística o retirar sin cargo en planta Rosario o puntos habilitados."
+            title="Opción logística"
+            text="Define si el pedido requiere envío o retiro en los puntos configurados por administración."
           />
         </label>
         <select
@@ -210,13 +284,13 @@ export function CheckoutForm({ onOrderSuccess, compact = false }) {
 
       <div>
         <label className="block text-sm text-gray-700 mb-1.5">
-          Observaciones / CUIT (opcional)
+          Observaciones o datos de facturación (opcional)
         </label>
         <textarea
           rows={2}
           value={customer.notes}
           onChange={(e) => setCustomer({ ...customer, notes: e.target.value })}
-          placeholder="CUIT para facturación, indicaciones de acceso al lote o fecha estimada..."
+          placeholder="Datos fiscales o indicaciones adicionales de entrega"
           className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none resize-none"
         />
       </div>

@@ -1,12 +1,15 @@
 "use client";
 import Link from 'next/link';
-import { Sprout, Facebook, Instagram, Linkedin } from 'lucide-react';
+import { Facebook, Instagram, Linkedin } from 'lucide-react';
 import { useSite } from '@/context/SiteContext';
+import { BrandIcon } from './common/BrandIcon';
+import { buildDirectWhatsappUrl } from '@/lib/whatsapp';
 
 export function Footer() {
   const { siteData } = useSite();
   const { brand, showcase } = siteData;
   const sampleNames = (showcase.items || []).slice(0, 5);
+  const whatsappUrl = buildDirectWhatsappUrl(brand.whatsappNumber || brand.primaryPhone);
 
   return (
     <footer className="bg-emerald-900 text-white py-12">
@@ -14,7 +17,7 @@ export function Footer() {
         <div className="grid md:grid-cols-4 gap-8 mb-8">
           <div>
             <div className="flex items-center gap-3 mb-4">
-              <Sprout className="w-8 h-8 text-amber-400" />
+              <BrandIcon className="w-8 h-8 text-amber-400" />
               <div>
                 <h3 className="text-xl text-white font-serif">{brand.name}</h3>
                 <p className="text-sm text-amber-200">{brand.tagline}</p>
@@ -106,8 +109,15 @@ export function Footer() {
               </a>
             </div>
             <div className="mt-6 space-y-1">
-              {brand.secondaryPhone && (
-                <p className="text-amber-100 text-sm">{brand.secondaryPhone}</p>
+              {brand.primaryPhone && (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block text-amber-100 hover:text-amber-300 text-sm transition-colors"
+                >
+                  {brand.primaryPhone}
+                </a>
               )}
               {brand.primaryEmail && (
                 <p className="text-amber-100 text-sm">{brand.primaryEmail}</p>

@@ -13,7 +13,7 @@ import {
 import { InfoTooltip } from '@/components/common/InfoTooltip';
 import { ImageWithFallback } from '@/components/common/ImageWithFallback';
 import { SHOWCASE_ICON_OPTIONS } from '@/lib/iconMap';
-import { uploadOptimizedImage } from '@/lib/imageUtils';
+import { uploadOptimizedImage, IMAGE_PRESETS } from '@/lib/imageUtils';
 
 const EMPTY_SAMPLE = {
   name: '',
@@ -41,16 +41,16 @@ export function AdminLandingTab({ draft, setDraft }) {
     }));
   };
 
-  const handleUploadSectionImage = async (e, section, field, maxWidth = 1400) => {
+  const handleUploadSectionImage = async (e, section, field, presetKey = 'hero') => {
     const file = e.target.files?.[0];
     if (!file) return;
     const key = `${section}.${field}`;
     setUploadingField(key);
     try {
-      const url = await uploadOptimizedImage(file, 'landing', maxWidth);
+      const url = await uploadOptimizedImage(file, 'landing', presetKey);
       updateSection(section, field, url);
-    } catch {
-      alert('Error al optimizar o subir la imagen.');
+    } catch (err) {
+      alert(err?.message || 'Error al optimizar o subir la imagen.');
     } finally {
       setUploadingField('');
     }
@@ -61,10 +61,10 @@ export function AdminLandingTab({ draft, setDraft }) {
     if (!file) return;
     setUploadingField('sample');
     try {
-      const url = await uploadOptimizedImage(file, 'showcase', 900);
+      const url = await uploadOptimizedImage(file, 'showcase', 'card');
       setSampleForm((prev) => ({ ...prev, image: url }));
-    } catch {
-      alert('Error al procesar la imagen de la muestra.');
+    } catch (err) {
+      alert(err?.message || 'Error al procesar la imagen de la muestra.');
     } finally {
       setUploadingField('');
     }
@@ -166,8 +166,8 @@ export function AdminLandingTab({ draft, setDraft }) {
         <h2 className="text-2xl font-serif text-emerald-900 border-b border-amber-200 pb-3 flex items-center">
           Portada Principal (Banner Hero)
           <InfoTooltip
-            title="Primera Impresión y H1 Principal"
-            text="Es el bloque superior a pantalla ancha apenas entra un visitante. El título aquí funciona como encabezado H1 principal de la página de inicio para Google."
+            title="Bloque de apertura"
+            text="Sección inicial a ancho completo de la página principal; contiene el encabezado H1 para motores de búsqueda."
           />
         </h2>
 
@@ -176,8 +176,8 @@ export function AdminLandingTab({ draft, setDraft }) {
             <label className="block text-sm text-gray-700 mb-1 flex items-center">
               Título Principal (H1)
               <InfoTooltip
-                title="Título Central"
-                text="Nombre de marca o titular principal del Hero (por defecto 'Super Campo')."
+                title="Encabezado primario"
+                text="Titular central de mayor jerarquía visual y semántica en la portada."
               />
             </label>
             <input
@@ -192,8 +192,8 @@ export function AdminLandingTab({ draft, setDraft }) {
             <label className="block text-sm text-gray-700 mb-1 flex items-center">
               Subtítulo Destacado
               <InfoTooltip
-                title="Frase de Propuesta de Valor"
-                text="Aparece en tono ámbar claro justo debajo del título principal."
+                title="Línea secundaria"
+                text="Texto resaltado inmediatamente debajo del titular principal del banner."
               />
             </label>
             <input
@@ -219,10 +219,10 @@ export function AdminLandingTab({ draft, setDraft }) {
           <div className="md:col-span-8 space-y-3">
             <div>
               <label className="block text-sm text-gray-700 mb-1 flex items-center">
-                Imagen de Fondo del Hero
+                Imagen de Fondo del Hero ({IMAGE_PRESETS.hero.label})
                 <InfoTooltip
-                  title="Imagen panorámica optimizada"
-                  text="Se recomienda una foto horizontal de campo o cultivo. Al subirla desde tu PC se convierte automáticamente a WebP de alta definición y bajo peso."
+                  title="Conversión panorámica automática"
+                  text="Redimensiona y recorta centrada cualquier foto subida a 1600 × 900 px en formato WebP liviano."
                 />
               </label>
               <div className="flex gap-2">
@@ -230,19 +230,19 @@ export function AdminLandingTab({ draft, setDraft }) {
                   type="text"
                   value={draft.hero?.backgroundImage || ''}
                   onChange={(e) => updateSection('hero', 'backgroundImage', e.target.value)}
-                  placeholder="https://..."
+                  placeholder="URL de imagen o usar subida automática"
                   className="flex-1 px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none text-sm"
                 />
                 <label className="bg-emerald-800 text-amber-300 px-4 py-2 rounded-lg hover:bg-emerald-900 transition-colors cursor-pointer inline-flex items-center gap-2 text-sm whitespace-nowrap">
                   <Upload className="w-4 h-4" />
                   <span>
-                    {uploadingField === 'hero.backgroundImage' ? 'Subiendo...' : 'Subir Imagen'}
+                    {uploadingField === 'hero.backgroundImage' ? 'Ajustando...' : 'Subir Imagen'}
                   </span>
                   <input
                     type="file"
                     accept="image/*"
                     onChange={(e) =>
-                      handleUploadSectionImage(e, 'hero', 'backgroundImage', 1600)
+                      handleUploadSectionImage(e, 'hero', 'backgroundImage', 'hero')
                     }
                     className="hidden"
                   />
@@ -254,8 +254,8 @@ export function AdminLandingTab({ draft, setDraft }) {
               <label className="block text-sm text-gray-700 mb-1 flex items-center">
                 Texto Alternativo de la Imagen (Alt SEO)
                 <InfoTooltip
-                  title="Accesibilidad y Google Imágenes"
-                  text="Describe brevemente qué muestra la fotografía para que los buscadores entiendan el contenido visual (ej. 'Campo argentino de trigo al amanecer')."
+                  title="Atributo alt"
+                  text="Descripción textual del contenido de la imagen utilizada por buscadores y lectores de pantalla."
                 />
               </label>
               <input
@@ -285,12 +285,12 @@ export function AdminLandingTab({ draft, setDraft }) {
             <h2 className="text-2xl font-serif text-emerald-900 flex items-center">
               Carrusel y Lista de Muestras en Portada ({samples.length})
               <InfoTooltip
-                title="Vitrina Destacada en la Página Principal"
-                text="Controla las tarjetas del carrusel 'Nuestros Productos' en la portada. Podés agregar nuevas muestras, quitar las que no quieras exhibir, cambiarles el orden, foto, ícono y vincularlas con un cultivo de /ventas."
+                title="Muestras de portada"
+                text="Administra las tarjetas exhibidas en la página principal: permite sumar, editar, cambiar orden o quitar elementos."
               />
             </h2>
             <p className="text-sm text-gray-600">
-              Si dejás 4 o más muestras se activa el carrusel deslizable; con 1 a 3 muestras se adapta en grilla centrada.
+              Las imágenes subidas se ajustan automáticamente a {IMAGE_PRESETS.card.label}.
             </p>
           </div>
 
@@ -331,8 +331,8 @@ export function AdminLandingTab({ draft, setDraft }) {
             <label className="block text-sm text-gray-700 mb-1 flex items-center">
               Texto del Botón de Tarjeta
               <InfoTooltip
-                title="Llamado a la Acción"
-                text="Texto del botón verde inferior en cada muestra del carrusel (ej. 'Más Información' o 'Ver en Tienda'). Lleva directo a /ventas."
+                title="Acción de tarjeta"
+                text="Etiqueta del botón inferior de cada muestra que dirige al visitante hacia la tienda online."
               />
             </label>
             <input
@@ -373,7 +373,7 @@ export function AdminLandingTab({ draft, setDraft }) {
                   required
                   value={sampleForm.name}
                   onChange={(e) => setSampleForm({ ...sampleForm, name: e.target.value })}
-                  placeholder="Ej: Semillas de Sorgo"
+                  placeholder="Nombre de la muestra destacada"
                   className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg bg-white focus:border-emerald-600 focus:outline-none"
                 />
               </div>
@@ -382,8 +382,8 @@ export function AdminLandingTab({ draft, setDraft }) {
                 <label className="block text-sm text-gray-700 mb-1 flex items-center">
                   Ícono Decorativo
                   <InfoTooltip
-                    title="Medalla Superior Derecha"
-                    text="Ícono circular verde y ámbar que se superpone arriba a la derecha en la fotografía de la muestra."
+                    title="Insignia superior"
+                    text="Símbolo circular mostrado en la esquina superior derecha de la tarjeta."
                   />
                 </label>
                 <select
@@ -401,10 +401,10 @@ export function AdminLandingTab({ draft, setDraft }) {
 
               <div>
                 <label className="block text-sm text-gray-700 mb-1 flex items-center">
-                  Filtro de Cultivo en /ventas
+                  Categoría Vinculada en /ventas
                   <InfoTooltip
-                    title="Conexión Directa con la Tienda"
-                    text="Si escribís el nombre de la categoría (ej. 'Trigo'), al hacer clic en 'Más Información' abrirá /ventas filtrando automáticamente ese cultivo."
+                    title="Filtro de destino"
+                    text="Categoría de la tienda que se filtrará automáticamente al pulsar el botón de esta muestra."
                   />
                 </label>
                 <input
@@ -413,7 +413,7 @@ export function AdminLandingTab({ draft, setDraft }) {
                   onChange={(e) =>
                     setSampleForm({ ...sampleForm, categoryFilter: e.target.value })
                   }
-                  placeholder="Ej: Trigo (opcional)"
+                  placeholder="Categoría asociada (opcional)"
                   className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg bg-white focus:border-emerald-600 focus:outline-none"
                 />
               </div>
@@ -426,25 +426,28 @@ export function AdminLandingTab({ draft, setDraft }) {
                 required
                 value={sampleForm.description}
                 onChange={(e) => setSampleForm({ ...sampleForm, description: e.target.value })}
+                placeholder="Resumen descriptivo de la muestra"
                 className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg bg-white focus:border-emerald-600 focus:outline-none resize-none"
               />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm text-gray-700 mb-1">Imagen (URL o Subida)</label>
+                <label className="block text-sm text-gray-700 mb-1">
+                  Imagen ({IMAGE_PRESETS.card.label})
+                </label>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     required
                     value={sampleForm.image}
                     onChange={(e) => setSampleForm({ ...sampleForm, image: e.target.value })}
-                    placeholder="https://..."
+                    placeholder="URL de imagen o botón de subida"
                     className="flex-1 px-3 py-2 border-2 border-gray-300 rounded-lg bg-white focus:border-emerald-600 focus:outline-none text-sm"
                   />
                   <label className="bg-emerald-800 text-amber-300 px-3 py-2 rounded-lg hover:bg-emerald-900 cursor-pointer inline-flex items-center gap-1.5 text-sm whitespace-nowrap">
                     <Upload className="w-4 h-4" />
-                    <span>{uploadingField === 'sample' ? 'Subiendo...' : 'Subir'}</span>
+                    <span>{uploadingField === 'sample' ? 'Ajustando...' : 'Subir'}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -463,7 +466,7 @@ export function AdminLandingTab({ draft, setDraft }) {
                   type="text"
                   value={sampleForm.imageAlt}
                   onChange={(e) => setSampleForm({ ...sampleForm, imageAlt: e.target.value })}
-                  placeholder="Descripción breve de la foto para Google"
+                  placeholder="Descripción breve de la imagen"
                   className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg bg-white focus:border-emerald-600 focus:outline-none text-sm"
                 />
               </div>
@@ -559,10 +562,10 @@ export function AdminLandingTab({ draft, setDraft }) {
       {/* 3. SOBRE NOSOTROS */}
       <div className="bg-white rounded-lg shadow-lg p-6 border-2 border-amber-200 space-y-4">
         <h2 className="text-2xl font-serif text-emerald-900 border-b border-amber-200 pb-3 flex items-center">
-          Sección &ldquo;Sobre Nosotros&rdquo;
+          Sección Institucional
           <InfoTooltip
-            title="Historia, Valores e Imagen Institucional"
-            text="Transmite trayectoria y respaldo al productor. Todo lo que edites aquí actualiza el bloque institucional de la portada."
+            title="Presentación de la empresa"
+            text="Configura los textos institucionales, la fotografía lateral, el recuadro indicador y los cuatro pilares destacados."
           />
         </h2>
 
@@ -577,7 +580,7 @@ export function AdminLandingTab({ draft, setDraft }) {
             />
           </div>
           <div>
-            <label className="block text-sm text-gray-700 mb-1">Número de Insignia (ej. 30+)</label>
+            <label className="block text-sm text-gray-700 mb-1">Cifra de Insignia</label>
             <input
               type="text"
               value={draft.about?.badgeNumber || ''}
@@ -619,7 +622,9 @@ export function AdminLandingTab({ draft, setDraft }) {
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
           <div className="md:col-span-9">
-            <label className="block text-sm text-gray-700 mb-1">Imagen Institucional</label>
+            <label className="block text-sm text-gray-700 mb-1">
+              Imagen Institucional ({IMAGE_PRESETS.about.label})
+            </label>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -629,11 +634,11 @@ export function AdminLandingTab({ draft, setDraft }) {
               />
               <label className="bg-emerald-800 text-amber-300 px-4 py-2 rounded-lg hover:bg-emerald-900 cursor-pointer inline-flex items-center gap-2 text-sm whitespace-nowrap">
                 <Upload className="w-4 h-4" />
-                <span>{uploadingField === 'about.image' ? 'Subiendo...' : 'Subir Foto'}</span>
+                <span>{uploadingField === 'about.image' ? 'Ajustando...' : 'Subir Foto'}</span>
                 <input
                   type="file"
                   accept="image/*"
-                  onChange={(e) => handleUploadSectionImage(e, 'about', 'image', 1100)}
+                  onChange={(e) => handleUploadSectionImage(e, 'about', 'image', 'about')}
                   className="hidden"
                 />
               </label>
@@ -649,7 +654,7 @@ export function AdminLandingTab({ draft, setDraft }) {
         </div>
 
         <div>
-          <p className="text-sm font-medium text-emerald-900 mb-2">Pilares / Valores (4 tarjetas)</p>
+          <p className="text-sm font-medium text-emerald-900 mb-2">Pilares Destacados (4 tarjetas)</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {(draft.about?.values || []).map((val, idx) => (
               <div key={val.id || idx} className="p-3 rounded-lg border border-amber-200 bg-amber-50/40 space-y-2">
@@ -657,14 +662,14 @@ export function AdminLandingTab({ draft, setDraft }) {
                   type="text"
                   value={val.title}
                   onChange={(e) => handleUpdateAboutValue(idx, 'title', e.target.value)}
-                  placeholder="Título del valor"
+                  placeholder="Título del pilar"
                   className="w-full px-3 py-1.5 border border-gray-300 rounded bg-white text-sm font-medium"
                 />
                 <input
                   type="text"
                   value={val.description}
                   onChange={(e) => handleUpdateAboutValue(idx, 'description', e.target.value)}
-                  placeholder="Descripción breve"
+                  placeholder="Descripción breve del pilar"
                   className="w-full px-3 py-1.5 border border-gray-300 rounded bg-white text-xs"
                 />
               </div>
@@ -676,10 +681,10 @@ export function AdminLandingTab({ draft, setDraft }) {
       {/* 4. COBERTURA NACIONAL */}
       <div className="bg-white rounded-lg shadow-lg p-6 border-2 border-amber-200 space-y-4">
         <h2 className="text-2xl font-serif text-emerald-900 border-b border-amber-200 pb-3 flex items-center">
-          Sección &ldquo;Cobertura Nacional&rdquo; y Provincias
+          Sección Cobertura y Zonas Operativas
           <InfoTooltip
-            title="Logística y SEO Geográfico"
-            text="Las provincias listadas aquí también se inyectan automáticamente como áreas atendidas (areaServed) en los datos estructurados de Google para mejorar búsquedas regionales."
+            title="Alcance geográfico"
+            text="Define las tarjetas de servicio logístico y las regiones operativas informadas tanto visualmente como en los metadatos geográficos."
           />
         </h2>
 
@@ -725,7 +730,7 @@ export function AdminLandingTab({ draft, setDraft }) {
 
         <div className="pt-2">
           <label className="block text-sm text-gray-700 mb-2">
-            Provincias y Porcentaje de Cobertura ({regions.length})
+            Zonas / Provincias y Porcentaje de Cobertura ({regions.length})
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 mb-3">
             {regions.map((reg) => (
@@ -754,14 +759,14 @@ export function AdminLandingTab({ draft, setDraft }) {
               type="text"
               value={newRegion.name}
               onChange={(e) => setNewRegion({ ...newRegion, name: e.target.value })}
-              placeholder="Provincia (ej. Corrientes)"
+              placeholder="Nombre de provincia o zona"
               className="flex-1 min-w-44 px-3 py-2 border-2 border-gray-300 rounded-lg text-sm focus:border-emerald-600 focus:outline-none"
             />
             <input
               type="text"
               value={newRegion.coverage}
               onChange={(e) => setNewRegion({ ...newRegion, coverage: e.target.value })}
-              placeholder="Ej: 90%"
+              placeholder="Porcentaje"
               className="w-28 px-3 py-2 border-2 border-gray-300 rounded-lg text-sm focus:border-emerald-600 focus:outline-none"
             />
             <button
@@ -769,7 +774,7 @@ export function AdminLandingTab({ draft, setDraft }) {
               onClick={handleAddRegion}
               className="bg-emerald-700 text-white px-4 py-2 rounded-lg hover:bg-emerald-800 transition-colors text-sm"
             >
-              Agregar Provincia
+              Agregar Zona
             </button>
           </div>
         </div>

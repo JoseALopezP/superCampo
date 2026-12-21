@@ -15,6 +15,7 @@ import { cleanWhatsappNumber } from '@/lib/whatsapp';
 
 export function AdminInboxTab() {
   const {
+    siteData,
     fetchAdminOrders,
     saveAdminOrders,
     fetchAdminInquiries,
@@ -150,8 +151,8 @@ export function AdminInboxTab() {
             </button>
 
             <InfoTooltip
-              title="Lectura Consolidada en 1 Documento"
-              text="Todos los pedidos se almacenan juntos en un único documento (app_data/orders) y todas las consultas en otro (app_data/inquiries). Revisar toda tu bandeja consume apenas 2 lecturas totales de Firebase."
+              title="Bandeja consolidada"
+              text="Concentra todos los pedidos en un único documento y todas las consultas en otro para reducir al mínimo las lecturas sobre Firebase."
             />
           </div>
 
@@ -181,7 +182,7 @@ export function AdminInboxTab() {
             orders.map((order) => {
               const customerWa = order.customer?.phone
                 ? `https://wa.me/${cleanWhatsappNumber(order.customer.phone)}?text=${encodeURIComponent(
-                    `Hola ${order.customer.name}, nos comunicamos de Super Campo por tu pedido #${order.orderNumber}.`
+                    `Hola ${order.customer.name}, nos comunicamos por tu pedido #${order.orderNumber}.`
                   )}`
                 : null;
 
@@ -266,6 +267,16 @@ export function AdminInboxTab() {
                           <strong>Email:</strong> {order.customer.email}
                         </p>
                       )}
+                      {order.customer?.saleType && (
+                        <p>
+                          <strong>Tipo de venta:</strong> {order.customer.saleType}
+                        </p>
+                      )}
+                      {order.customer?.paymentMethod && (
+                        <p>
+                          <strong>Medio de pago:</strong> {order.customer.paymentMethod}
+                        </p>
+                      )}
                       <p>
                         <strong>Destino:</strong> {order.customer?.locality},{' '}
                         {order.customer?.province}
@@ -310,7 +321,7 @@ export function AdminInboxTab() {
             inquiries.map((inq) => {
               const waHref = inq.phone
                 ? `https://wa.me/${cleanWhatsappNumber(inq.phone)}?text=${encodeURIComponent(
-                    `Hola ${inq.name}, te escribimos de Super Campo en respuesta a tu consulta.`
+                    `Hola ${inq.name}, nos comunicamos en respuesta a tu consulta.`
                   )}`
                 : null;
 
@@ -378,7 +389,7 @@ export function AdminInboxTab() {
                       {inq.email && (
                         <a
                           href={`mailto:${inq.email}?subject=${encodeURIComponent(
-                            'Respuesta a tu consulta - Super Campo'
+                            `Respuesta a tu consulta - ${siteData.brand?.name || 'Administración'}`
                           )}`}
                           className="border border-emerald-700 text-emerald-800 px-3 py-1.5 rounded-lg hover:bg-amber-50 text-xs inline-flex items-center gap-1.5"
                         >

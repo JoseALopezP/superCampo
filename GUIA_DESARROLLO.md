@@ -26,9 +26,16 @@ Este documento constituye la referencia técnica obligatoria para cualquier iter
    - El acceso se realiza exclusivamente ingresando la ruta `/admin` en el navegador y autenticándose mediante **Firebase Authentication (Email y Contraseña)**.
    - La ruta `/admin` (al igual que `/carrito`) debe permanecer siempre con `robots: { index: false, follow: false }` y bloqueada en `app/robots.js`.
 
-4. **Ayuda Contextual en Hover (`InfoTooltip`)**:
-   - Toda configuración, control administrativo, parámetro SEO o flujo clave debe contar con su botón de ayuda contextual (`components/common/InfoTooltip.jsx`) que explique al pasar el cursor (`on hover` y foco/clic en pantallas táctiles) **cómo funciona cada opción y para qué sirve**.
-   - Al agregar nuevas funciones en el futuro, incorporar siempre su `InfoTooltip` correspondiente redactado en español claro orientado al administrador del negocio.
+4. **Ayuda Contextual e Indicadores sin Textos Prefabricados ni Ejemplos**:
+   - Los textos base del sitio (`lib/defaultSiteData.js`), las sugerencias de campos (`placeholder`) y los botones de ayuda contextual (`components/common/InfoTooltip.jsx`) deben **indicar qué es cada bloque o dato** de forma directa, sin inventar textos narrativos prefabricados ni incluir listas de ejemplos.
+   - Al agregar nuevas funciones en el futuro, incorporar siempre su indicador descriptivo y su `InfoTooltip` correspondiente.
+
+5. **Control de Dimensiones de Imágenes e Ícono Editable (`lib/imageUtils.js` y `BrandIcon.jsx`)**:
+   - Toda subida valida peso máximo de entrada y redimensiona automáticamente al formato WebP exacto de cada ubicación (`icon`: `128 × 128 px`, `hero`: `1600 × 900 px`, `card`: `800 × 600 px`, `about`: `1000 × 800 px`, `og`: `1200 × 630 px`).
+   - El ícono subido en `brand.logoIconUrl` actualiza tanto la marca visual en la interfaz como el ícono de la pestaña del navegador (`favicon`).
+
+6. **Notificaciones por Correo Opcionales (`/api/notify`)**:
+   - Desactivadas por defecto y gobernadas por interruptores opcionales independientes para Ventas y Contactos, enviando únicamente al correo cargado y con asuntos y cuerpos de texto modificables desde `/admin`.
 
 ---
 

@@ -37,6 +37,7 @@ function VentasContent() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
+  const [selectedSaleType, setSelectedSaleType] = useState('Todos');
   const [sortBy, setSortBy] = useState('featured');
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [quantities, setQuantities] = useState({});
@@ -61,6 +62,11 @@ function VentasContent() {
     return ['Todas', ...unique];
   }, [activeProducts]);
 
+  const saleTypes = useMemo(() => {
+    const configured = siteData.shop?.saleTypes || [];
+    return ['Todos', ...configured];
+  }, [siteData.shop?.saleTypes]);
+
   const filteredProducts = useMemo(() => {
     return activeProducts
       .filter((product) => {
@@ -69,6 +75,15 @@ function VentasContent() {
           (product.category || '').toLowerCase() !== selectedCategory.toLowerCase()
         ) {
           return false;
+        }
+        if (selectedSaleType !== 'Todos') {
+          const prodSaleTypes = Array.isArray(product.saleTypes) ? product.saleTypes : [];
+          if (
+            prodSaleTypes.length > 0 &&
+            !prodSaleTypes.some((t) => t.toLowerCase() === selectedSaleType.toLowerCase())
+          ) {
+            return false;
+          }
         }
         if (onlyInStock && Number(product.stock) <= 0) {
           return false;
@@ -87,13 +102,12 @@ function VentasContent() {
         if (sortBy === 'price-asc') return Number(a.price) - Number(b.price);
         if (sortBy === 'price-desc') return Number(b.price) - Number(a.price);
         if (sortBy === 'stock-desc') return Number(b.stock) - Number(a.stock);
-        // Destacados primero, luego con stock
         if (Boolean(b.featured) !== Boolean(a.featured)) {
           return b.featured ? 1 : -1;
         }
         return (Number(b.stock) > 0 ? 1 : 0) - (Number(a.stock) > 0 ? 1 : 0);
       });
-  }, [activeProducts, selectedCategory, onlyInStock, searchQuery, sortBy]);
+  }, [activeProducts, selectedCategory, selectedSaleType, onlyInStock, searchQuery, sortBy]);
 
   const getSelectedQty = (productId, maxAvailable) => {
     if (maxAvailable <= 0) return 0;
@@ -131,42 +145,38 @@ function VentasContent() {
   return (
     <>
       <main className="min-h-screen bg-gradient-to-b from-amber-50 to-white pb-28">
-        {/* Encabezado de Tienda con el mismo lenguaje visual */}
         <section className="bg-emerald-900 text-white py-14 border-b-4 border-amber-400">
           <div className="max-w-7xl mx-auto px-6">
             <div className="text-center max-w-3xl mx-auto">
               <h1 className="text-5xl mb-4 text-white font-serif">
-                {siteData.shop?.title || 'Ventas al Público'}
+                {siteData.shop?.title || 'Ventas Online'}
               </h1>
-              <p className="text-xl text-amber-100 mb-8">
-                {siteData.shop?.subtitle ||
-                  'Semillas certificadas disponibles con entrega en todo el país'}
-              </p>
+              <p className="text-xl text-amber-100 mb-8">{siteData.shop?.subtitle}</p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
                 <div className="bg-emerald-800/90 border border-amber-400/60 rounded-lg px-4 py-3 flex items-center justify-center gap-2">
                   <ShieldCheck className="w-5 h-5 text-amber-300 flex-shrink-0" />
-                  <span>Calidad Fiscalizada</span>
+                  <span>Modalidades de Venta</span>
                   <InfoTooltip
-                    title="Semillas Certificadas"
-                    text="Todos nuestros lotes cuentan con controles de poder germinativo, pureza físico-botánica y trazabilidad de origen."
+                    title="Tipos de operación"
+                    text="Permite filtrar los productos según las modalidades comerciales habilitadas desde administración."
                   />
                 </div>
                 <div className="bg-emerald-800/90 border border-amber-400/60 rounded-lg px-4 py-3 flex items-center justify-center gap-2">
                   <Package className="w-5 h-5 text-amber-300 flex-shrink-0" />
-                  <span>Reserva Instantánea</span>
+                  <span>Stock Actualizado</span>
                   <InfoTooltip
-                    title="Stock en Tiempo Real"
-                    text="Las unidades disponibles reflejan nuestro inventario actual. Al confirmar tu orden, el stock se reserva automáticamente."
+                    title="Control de disponibilidad"
+                    text="Refleja el inventario actual y reserva automáticamente las unidades al confirmar el pedido."
                   />
                 </div>
                 <div className="bg-emerald-800/90 border border-amber-400/60 rounded-lg px-4 py-3 flex items-center justify-center gap-2">
                   <Truck className="w-5 h-5 text-amber-300 flex-shrink-0" />
-                  <span>Cierre Ágil por WhatsApp</span>
+                  <span>Confirmación por WhatsApp</span>
                   <InfoTooltip
                     align="right"
-                    title="Compra Directa sin Comisiones"
-                    text="Elegí tus variedades y cantidades, confirmá tus datos y enviá la orden lista a nuestro WhatsApp comercial en un solo paso."
+                    title="Cierre directo"
+                    text="Genera la orden registrada en el sistema y envía el detalle al WhatsApp comercial en un solo paso."
                   />
                 </div>
               </div>
@@ -175,27 +185,42 @@ function VentasContent() {
         </section>
 
         <div className="max-w-7xl mx-auto px-6 py-10">
-          {/* Barra ágil de búsqueda y filtrado */}
           <div className="bg-white rounded-lg shadow-lg border-2 border-amber-200 p-5 mb-10 space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-              <div className="lg:col-span-6 relative">
+              <div className="lg:col-span-5 relative">
                 <Search className="w-5 h-5 text-emerald-700 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar semilla por cultivo, variedad o característica..."
+                  placeholder="Buscar por nombre, categoría o especificación..."
                   aria-label="Buscar productos"
                   className="w-full pl-11 pr-4 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
                 />
               </div>
 
-              <div className="lg:col-span-4 flex items-center gap-2">
-                <label htmlFor="sortBy" className="text-sm text-gray-700 whitespace-nowrap">
-                  Ordenar:
+              <div className="lg:col-span-3 flex items-center gap-2">
+                <label htmlFor="saleTypeFilter" className="text-sm text-gray-700 whitespace-nowrap">
+                  Venta:
                 </label>
                 <select
+                  id="saleTypeFilter"
+                  value={selectedSaleType}
+                  onChange={(e) => setSelectedSaleType(e.target.value)}
+                  className="w-full px-3 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none bg-white text-sm"
+                >
+                  {saleTypes.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="lg:col-span-2 flex items-center gap-2">
+                <select
                   id="sortBy"
+                  aria-label="Ordenar catálogo"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
                   className="w-full px-3 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none bg-white text-sm"
@@ -203,7 +228,7 @@ function VentasContent() {
                   <option value="featured">Destacados</option>
                   <option value="price-asc">Menor precio</option>
                   <option value="price-desc">Mayor precio</option>
-                  <option value="stock-desc">Mayor stock disponible</option>
+                  <option value="stock-desc">Mayor stock</option>
                 </select>
               </div>
 
@@ -222,7 +247,7 @@ function VentasContent() {
 
             {categories.length > 1 && (
               <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-amber-100">
-                <span className="text-sm text-gray-600 mr-1">Cultivo:</span>
+                <span className="text-sm text-gray-600 mr-1">Categoría:</span>
                 {categories.map((cat) => {
                   const active = selectedCategory.toLowerCase() === cat.toLowerCase();
                   return (
@@ -244,20 +269,20 @@ function VentasContent() {
             )}
           </div>
 
-          {/* Grilla de productos */}
           {filteredProducts.length === 0 ? (
             <div className="bg-white rounded-lg shadow-lg border-2 border-amber-200 p-12 text-center">
               <h2 className="text-2xl font-serif text-emerald-900 mb-2">
-                No encontramos productos con esos filtros
+                Sin resultados para los filtros seleccionados
               </h2>
               <p className="text-gray-600 mb-6">
-                Probá limpiar la búsqueda o consultar todas las variedades disponibles.
+                Restablecé los filtros para visualizar todos los productos activos del catálogo.
               </p>
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedCategory('Todas');
+                  setSelectedSaleType('Todos');
                   setOnlyInStock(false);
                 }}
                 className="bg-emerald-700 text-white px-6 py-3 rounded-lg hover:bg-emerald-800 transition-colors"
@@ -273,6 +298,7 @@ function VentasContent() {
                 const selectedQty = getSelectedQty(product.id, remainingStock);
                 const isAdded = addedToCart === product.id;
                 const outOfStock = Number(product.stock) <= 0;
+                const productSaleTypes = Array.isArray(product.saleTypes) ? product.saleTypes : [];
 
                 return (
                   <article
@@ -300,23 +326,32 @@ function VentasContent() {
                             : 'bg-white/95 text-emerald-900 border border-emerald-200'
                         }`}
                       >
-                        {outOfStock
-                          ? 'Sin Stock'
-                          : `Disponible: ${product.stock}`}
+                        {outOfStock ? 'Sin Stock' : `Disponible: ${product.stock}`}
                       </span>
                     </div>
 
                     <div className="p-6 flex-1 flex flex-col">
-                      <div className="mb-2 flex items-start justify-between gap-2">
-                        <h2 className="text-2xl text-emerald-900 font-serif leading-snug">
-                          {product.name}
-                        </h2>
-                      </div>
+                      <h2 className="text-2xl text-emerald-900 font-serif leading-snug mb-2">
+                        {product.name}
+                      </h2>
 
                       {product.unit && (
                         <p className="text-sm font-medium text-emerald-700 mb-2">
                           Presentación: {product.unit}
                         </p>
+                      )}
+
+                      {productSaleTypes.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mb-3">
+                          {productSaleTypes.map((st) => (
+                            <span
+                              key={st}
+                              className="text-[11px] bg-emerald-50 text-emerald-900 border border-emerald-200 px-2 py-0.5 rounded"
+                            >
+                              {st}
+                            </span>
+                          ))}
+                        </div>
                       )}
 
                       {product.specs && (
@@ -355,11 +390,7 @@ function VentasContent() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleQtyChange(
-                                    product.id,
-                                    selectedQty - 1,
-                                    remainingStock
-                                  )
+                                  handleQtyChange(product.id, selectedQty - 1, remainingStock)
                                 }
                                 className="px-3 py-2.5 hover:bg-amber-50 text-emerald-900 transition-colors"
                                 aria-label="Disminuir cantidad"
@@ -372,11 +403,7 @@ function VentasContent() {
                                 max={remainingStock}
                                 value={selectedQty}
                                 onChange={(e) =>
-                                  handleQtyChange(
-                                    product.id,
-                                    e.target.value,
-                                    remainingStock
-                                  )
+                                  handleQtyChange(product.id, e.target.value, remainingStock)
                                 }
                                 aria-label="Cantidad de unidades"
                                 className="w-14 text-center font-semibold text-emerald-900 focus:outline-none py-2 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
@@ -384,11 +411,7 @@ function VentasContent() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleQtyChange(
-                                    product.id,
-                                    selectedQty + 1,
-                                    remainingStock
-                                  )
+                                  handleQtyChange(product.id, selectedQty + 1, remainingStock)
                                 }
                                 className="px-3 py-2.5 hover:bg-amber-50 text-emerald-900 transition-colors"
                                 aria-label="Aumentar cantidad"
@@ -439,7 +462,6 @@ function VentasContent() {
           )}
         </div>
 
-        {/* Barra inferior flotante para compra ágil sin fricción */}
         {totalCartItems > 0 && (
           <div className="fixed bottom-0 inset-x-0 z-30 bg-emerald-900 text-white border-t-4 border-amber-400 shadow-2xl">
             <div className="max-w-7xl mx-auto px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -478,7 +500,6 @@ function VentasContent() {
           </div>
         )}
 
-        {/* Panel deslizable lateral de Compra Rápida en la misma pantalla */}
         {quickCheckoutOpen && (
           <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs">
             <div className="bg-white w-full max-w-lg h-full overflow-y-auto shadow-2xl border-l-4 border-amber-400 p-6 flex flex-col">

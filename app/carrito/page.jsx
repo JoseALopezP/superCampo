@@ -50,6 +50,16 @@ export default function CartPage() {
               <p>
                 <strong>Cliente:</strong> {completedReceipt.order.customer.name}
               </p>
+              {completedReceipt.order.customer.saleType && (
+                <p>
+                  <strong>Tipo de venta:</strong> {completedReceipt.order.customer.saleType}
+                </p>
+              )}
+              {completedReceipt.order.customer.paymentMethod && (
+                <p>
+                  <strong>Medio de pago:</strong> {completedReceipt.order.customer.paymentMethod}
+                </p>
+              )}
               <p>
                 <strong>Destino:</strong> {completedReceipt.order.customer.locality},{' '}
                 {completedReceipt.order.customer.province}

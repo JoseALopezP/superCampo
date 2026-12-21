@@ -1,5 +1,5 @@
 export const metadata = {
-  title: 'Panel de Gestión | Super Campo',
+  title: 'Panel de Administración',
   robots: {
     index: false,
     follow: false,

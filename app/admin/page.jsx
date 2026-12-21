@@ -19,20 +19,22 @@ import {
   PhoneCall,
   Search,
   Inbox,
-  Sprout,
   CheckCircle,
   Database,
   ExternalLink,
   Mail,
+  Bell,
 } from 'lucide-react';
 import Link from 'next/link';
 import { auth, isFirebaseConfigured } from '@/firebase/config';
 import { useSite } from '@/context/SiteContext';
 import { InfoTooltip } from '@/components/common/InfoTooltip';
+import { BrandIcon } from '@/components/common/BrandIcon';
 import { AdminCatalogTab } from '@/components/admin/AdminCatalogTab';
 import { AdminLandingTab } from '@/components/admin/AdminLandingTab';
 import { AdminContactTab } from '@/components/admin/AdminContactTab';
 import { AdminSeoTab } from '@/components/admin/AdminSeoTab';
+import { AdminNotificationsTab } from '@/components/admin/AdminNotificationsTab';
 import { AdminInboxTab } from '@/components/admin/AdminInboxTab';
 
 const EMAIL_LINK_STORAGE_KEY = 'supercampo_admin_email_signin';
@@ -254,7 +256,7 @@ export default function AdminPage() {
             </div>
             <h1 className="text-3xl font-serif text-white">Acceso Administrativo</h1>
             <p className="text-sm text-amber-200 mt-1">
-              Gestión interna de Super Campo
+              Panel privado de gestión de contenidos y ventas
             </p>
           </div>
 
@@ -316,7 +318,7 @@ export default function AdminPage() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@supercampo.com.ar"
+                  placeholder="Correo electrónico autorizado"
                   className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
                 />
               </div>
@@ -403,33 +405,39 @@ export default function AdminPage() {
   const tabs = [
     {
       id: 'catalog',
-      label: 'Catálogo y Stock',
+      label: 'Catálogo y Ventas',
       icon: Package,
-      help: 'Agregá o editá semillas en venta, precios, presentaciones y stock.',
+      help: 'Gestión de productos, stock, precios, tipos de venta, pagos y entregas.',
     },
     {
       id: 'landing',
       label: 'Portada y Carrusel',
       icon: LayoutTemplate,
-      help: 'Modificá fotos y textos de la página principal y agregá o quitá muestras del carrusel.',
+      help: 'Edición de imágenes y textos de portada, muestras del carrusel y zonas de cobertura.',
     },
     {
       id: 'contact',
-      label: 'Contacto y Marca',
+      label: 'Ícono, Marca y Contacto',
       icon: PhoneCall,
-      help: 'Definí qué medios de contacto admitís en el desplegable, WhatsApp receptor de pedidos, teléfonos y redes.',
+      help: 'Subida de ícono de marca y pestaña, medios de contacto admitidos, WhatsApp y pie de página.',
+    },
+    {
+      id: 'notifications',
+      label: 'Notificaciones',
+      icon: Bell,
+      help: 'Activación opcional de avisos por correo para ventas y contactos con textos editables.',
     },
     {
       id: 'seo',
-      label: 'SEO y Google',
+      label: 'SEO y Buscadores',
       icon: Search,
-      help: 'Optimizá títulos, descripciones, imagen para WhatsApp y datos estructurados para buscadores.',
+      help: 'Metadatos de indexación, tarjeta social OpenGraph y datos estructurados.',
     },
     {
       id: 'inbox',
       label: 'Pedidos y Consultas',
       icon: Inbox,
-      help: 'Revisá compras confirmadas y consultas del formulario con el medio de contacto preferido por cada persona.',
+      help: 'Registro de compras y consultas recibidas desde el sitio.',
     },
   ];
 
@@ -440,7 +448,7 @@ export default function AdminPage() {
         <div className="max-w-7xl mx-auto px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
             <div className="bg-emerald-800 p-3 rounded-lg border border-amber-400 mt-1">
-              <Sprout className="w-8 h-8 text-amber-300" />
+              <BrandIcon className="w-8 h-8 text-amber-400" />
             </div>
             <div>
               <h1 className="text-4xl font-serif text-white flex items-center">
@@ -570,6 +578,9 @@ export default function AdminPage() {
         {activeTab === 'catalog' && <AdminCatalogTab draft={draft} setDraft={setDraft} />}
         {activeTab === 'landing' && <AdminLandingTab draft={draft} setDraft={setDraft} />}
         {activeTab === 'contact' && <AdminContactTab draft={draft} setDraft={setDraft} />}
+        {activeTab === 'notifications' && (
+          <AdminNotificationsTab draft={draft} setDraft={setDraft} />
+        )}
         {activeTab === 'seo' && <AdminSeoTab draft={draft} setDraft={setDraft} />}
         {activeTab === 'inbox' && <AdminInboxTab />}
       </div>

@@ -1,11 +1,13 @@
 "use client";
-import { Sprout, Phone, Mail, ShoppingCart, Menu, X } from 'lucide-react';
+import { Phone, Mail, ShoppingCart, Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
 import { useSite } from '@/context/SiteContext';
 import { useState } from 'react';
 import { CartHover } from './CartHover';
+import { BrandIcon } from './common/BrandIcon';
+import { buildDirectWhatsappUrl } from '@/lib/whatsapp';
 
 export function Navigation() {
   const pathname = usePathname();
@@ -16,6 +18,7 @@ export function Navigation() {
 
   const brand = siteData.brand;
   const totalItems = hydrated ? getTotalItems() : 0;
+  const whatsappUrl = buildDirectWhatsappUrl(brand.whatsappNumber || brand.primaryPhone);
 
   const isActive = (path) => {
     if (path === '/') return pathname === '/';
@@ -31,7 +34,7 @@ export function Navigation() {
       <div className="max-w-7xl mx-auto px-6 py-4">
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3" onClick={() => setMobileOpen(false)}>
-            <Sprout className="w-10 h-10 text-amber-400 flex-shrink-0" />
+            <BrandIcon className="w-10 h-10 text-amber-400" syncFavicon />
             <div>
               <span className="block text-2xl text-white font-serif leading-tight">
                 {brand.name}
@@ -79,8 +82,11 @@ export function Navigation() {
             <div className="hidden xl:flex items-center gap-4 text-sm">
               {brand.primaryPhone && (
                 <a
-                  href={`tel:${brand.primaryPhone.replace(/[^+\d]/g, '')}`}
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-2 hover:text-amber-200 transition-colors"
+                  title="Abrir conversación en WhatsApp"
                 >
                   <Phone className="w-4 h-4 text-amber-300" />
                   <span>{brand.primaryPhone}</span>
@@ -189,6 +195,18 @@ export function Navigation() {
             >
               Ventas Online
             </Link>
+            {brand.primaryPhone && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMobileOpen(false)}
+                className="py-2 text-amber-200 hover:text-amber-300 transition-colors flex items-center gap-2"
+              >
+                <Phone className="w-4 h-4" />
+                <span>{brand.primaryPhone} (WhatsApp)</span>
+              </a>
+            )}
             {!isAdminRoute && (
               <Link
                 href="/carrito"

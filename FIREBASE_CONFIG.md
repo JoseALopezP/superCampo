@@ -33,7 +33,14 @@ NEXT_PUBLIC_FIREBASE_PROJECT_ID=tu-proyecto
 NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=tu-proyecto.firebasestorage.app
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=1234567890
 NEXT_PUBLIC_FIREBASE_APP_ID=1:1234567890:web:abcdef123456
-NEXT_PUBLIC_SITE_URL=https://supercampo.com.ar
+NEXT_PUBLIC_SITE_URL=https://tudominio.com.ar
+
+# Opcional: Servidor SMTP únicamente si se desea activar avisos por correo desde /admin
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=
 ```
 
 ---

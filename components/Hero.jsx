@@ -1,6 +1,6 @@
 "use client";
 import { ImageWithFallback } from './common/ImageWithFallback';
-import { Sprout } from 'lucide-react';
+import { BrandIcon } from './common/BrandIcon';
 import { useSite } from '@/context/SiteContext';
 
 export function Hero() {
@@ -22,7 +22,7 @@ export function Hero() {
 
       <div className="relative z-10 max-w-7xl mx-auto px-6 text-center text-white">
         <div className="flex items-center justify-center mb-6">
-          <Sprout className="w-16 h-16 text-amber-400" />
+          <BrandIcon className="w-16 h-16 text-amber-400" />
         </div>
         <h1 className="text-6xl mb-6 text-white font-serif">{hero.title}</h1>
         <p className="text-2xl mb-8 text-amber-100">{hero.subtitle}</p>

@@ -171,45 +171,104 @@ export function SiteProvider({
   );
 
   /**
+   * Dispara de forma opcional y no bloqueante el aviso por correo según la configuración del Admin.
+   */
+  const dispatchOptionalEmail = useCallback(
+    async ({ type, customerEmail, customerOptIn, payload }) => {
+      try {
+        const cfg = siteData.notifications || {};
+        const isEnabled =
+          type === 'sale' ? Boolean(cfg.enabledForSales) : Boolean(cfg.enabledForContacts);
+        if (!isEnabled) return;
+
+        const recipients = [];
+        if (cfg.sendToCustomerEmail && customerOptIn !== false && customerEmail?.trim()) {
+          recipients.push(customerEmail.trim());
+        }
+        if (cfg.adminRecipientEmail?.trim()) {
+          recipients.push(cfg.adminRecipientEmail.trim());
+        }
+        if (recipients.length === 0) return;
+
+        await fetch('/api/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type,
+            recipients,
+            subject:
+              type === 'sale'
+                ? cfg.salesSubject || 'Confirmación de pedido'
+                : cfg.contactSubject || 'Confirmación de consulta',
+            customText:
+              type === 'sale' ? cfg.salesCustomText || '' : cfg.contactCustomText || '',
+            brandName: siteData.brand?.name || 'Notificación',
+            payload,
+          }),
+        });
+      } catch {
+        // Silencioso para no interrumpir la operación comercial
+      }
+    },
+    [siteData.notifications, siteData.brand?.name]
+  );
+
+  /**
    * Registra una consulta de contacto en el documento consolidado app_data/inquiries
    * usando arrayUnion (0 lecturas en cliente, 1 escritura).
    */
-  const submitInquiry = useCallback(async (inquiryInput) => {
-    const newInquiry = {
-      id: `inq-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      name: inquiryInput.name?.trim() || '',
-      preferredMethod: inquiryInput.preferredMethod || '',
-      contactValue: inquiryInput.contactValue?.trim() || '',
-      phone: inquiryInput.phone?.trim() || '',
-      email: inquiryInput.email?.trim() || '',
-      province: inquiryInput.province || '',
-      message: inquiryInput.message?.trim() || '',
-      status: 'pendiente',
-      createdAt: new Date().toISOString(),
-    };
+  const submitInquiry = useCallback(
+    async (inquiryInput) => {
+      const newInquiry = {
+        id: `inq-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name: inquiryInput.name?.trim() || '',
+        preferredMethod: inquiryInput.preferredMethod || '',
+        contactValue: inquiryInput.contactValue?.trim() || '',
+        phone: inquiryInput.phone?.trim() || '',
+        email: inquiryInput.email?.trim() || '',
+        province: inquiryInput.province || '',
+        message: inquiryInput.message?.trim() || '',
+        status: 'pendiente',
+        createdAt: new Date().toISOString(),
+      };
 
-    if (!isFirebaseConfigured) {
-      if (typeof window !== 'undefined') {
-        const existing = JSON.parse(localStorage.getItem(LOCAL_DEMO_INQUIRIES_KEY) || '[]');
-        localStorage.setItem(
-          LOCAL_DEMO_INQUIRIES_KEY,
-          JSON.stringify([...existing, newInquiry])
-        );
+      if (!isFirebaseConfigured) {
+        if (typeof window !== 'undefined') {
+          const existing = JSON.parse(localStorage.getItem(LOCAL_DEMO_INQUIRIES_KEY) || '[]');
+          localStorage.setItem(
+            LOCAL_DEMO_INQUIRIES_KEY,
+            JSON.stringify([...existing, newInquiry])
+          );
+        }
+        dispatchOptionalEmail({
+          type: 'contact',
+          customerEmail: newInquiry.email,
+          customerOptIn: inquiryInput.wantsEmailCopy,
+          payload: newInquiry,
+        });
+        return newInquiry;
       }
+
+      await setDoc(
+        doc(db, 'app_data', 'inquiries'),
+        {
+          items: arrayUnion(newInquiry),
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+
+      dispatchOptionalEmail({
+        type: 'contact',
+        customerEmail: newInquiry.email,
+        customerOptIn: inquiryInput.wantsEmailCopy,
+        payload: newInquiry,
+      });
+
       return newInquiry;
-    }
-
-    await setDoc(
-      doc(db, 'app_data', 'inquiries'),
-      {
-        items: arrayUnion(newInquiry),
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true }
-    );
-
-    return newInquiry;
-  }, []);
+    },
+    [dispatchOptionalEmail]
+  );
 
   /**
    * Registra un pedido en app_data/orders y descuenta el stock en app_data/public
@@ -229,6 +288,8 @@ export function SiteProvider({
           email: customer.email?.trim() || '',
           province: customer.province || '',
           locality: customer.locality?.trim() || '',
+          saleType: customer.saleType || '',
+          paymentMethod: customer.paymentMethod || '',
           deliveryMethod: customer.deliveryMethod || '',
           notes: customer.notes?.trim() || '',
         },
@@ -246,7 +307,6 @@ export function SiteProvider({
       };
 
       if (!isFirebaseConfigured) {
-        // Descontar stock localmente
         const updatedProducts = siteData.shop.products.map((prod) => {
           const ordered = items.find((i) => String(i.id) === String(prod.id));
           if (!ordered) return prod;
@@ -271,6 +331,12 @@ export function SiteProvider({
             JSON.stringify([...existingOrders, newOrder])
           );
         }
+        dispatchOptionalEmail({
+          type: 'sale',
+          customerEmail: newOrder.customer.email,
+          customerOptIn: customer.wantsEmailCopy,
+          payload: newOrder,
+        });
         return newOrder;
       }
 
@@ -316,7 +382,6 @@ export function SiteProvider({
         }
       });
 
-      // Guardar el pedido en el documento consolidado de pedidos (0 lecturas adicionales)
       await setDoc(
         doc(db, 'app_data', 'orders'),
         {
@@ -332,9 +397,16 @@ export function SiteProvider({
       }
       await triggerServerRevalidation();
 
+      dispatchOptionalEmail({
+        type: 'sale',
+        customerEmail: newOrder.customer.email,
+        customerOptIn: customer.wantsEmailCopy,
+        payload: newOrder,
+      });
+
       return newOrder;
     },
-    [siteData, writeSessionCache]
+    [siteData, writeSessionCache, dispatchOptionalEmail]
   );
 
   /**

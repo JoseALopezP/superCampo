@@ -13,12 +13,13 @@ import {
 } from 'lucide-react';
 import { InfoTooltip } from '@/components/common/InfoTooltip';
 import { ImageWithFallback } from '@/components/common/ImageWithFallback';
-import { uploadOptimizedImage } from '@/lib/imageUtils';
+import { uploadOptimizedImage, IMAGE_PRESETS } from '@/lib/imageUtils';
 
 const EMPTY_PRODUCT = {
   name: '',
-  category: 'Trigo',
-  unit: 'Bolsa 40 kg',
+  category: '',
+  unit: '',
+  saleTypes: [],
   specs: '',
   description: '',
   price: 0,
@@ -33,9 +34,15 @@ export function AdminCatalogTab({ draft, setDraft }) {
   const [isCreating, setIsCreating] = useState(false);
   const [productForm, setProductForm] = useState(EMPTY_PRODUCT);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadNotice, setUploadNotice] = useState('');
+
+  const [newSaleType, setNewSaleType] = useState('');
+  const [newPaymentMethod, setNewPaymentMethod] = useState('');
   const [newDeliveryMethod, setNewDeliveryMethod] = useState('');
 
   const products = draft.shop?.products || [];
+  const saleTypes = draft.shop?.saleTypes || [];
+  const paymentMethods = draft.shop?.paymentMethods || [];
   const deliveryMethods = draft.shop?.deliveryMethods || [];
 
   const updateShopField = (field, value) => {
@@ -50,17 +57,20 @@ export function AdminCatalogTab({ draft, setDraft }) {
 
   const handleOpenCreate = () => {
     setEditingId(null);
-    setProductForm(EMPTY_PRODUCT);
+    setProductForm({ ...EMPTY_PRODUCT, saleTypes: [...saleTypes] });
+    setUploadNotice('');
     setIsCreating(true);
   };
 
   const handleOpenEdit = (prod) => {
     setIsCreating(false);
     setEditingId(prod.id);
+    setUploadNotice('');
     setProductForm({
       name: prod.name || '',
       category: prod.category || '',
-      unit: prod.unit || 'Bolsa 40 kg',
+      unit: prod.unit || '',
+      saleTypes: Array.isArray(prod.saleTypes) ? prod.saleTypes : [...saleTypes],
       specs: prod.specs || '',
       description: prod.description || '',
       price: Number(prod.price) || 0,
@@ -75,20 +85,34 @@ export function AdminCatalogTab({ draft, setDraft }) {
     setIsCreating(false);
     setEditingId(null);
     setProductForm(EMPTY_PRODUCT);
+    setUploadNotice('');
   };
 
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingImage(true);
+    setUploadNotice('');
     try {
-      const url = await uploadOptimizedImage(file, 'products', 900);
+      const url = await uploadOptimizedImage(file, 'products', 'card');
       setProductForm((prev) => ({ ...prev, image: url }));
-    } catch {
-      alert('No se pudo procesar la imagen seleccionada.');
+      setUploadNotice(`Imagen convertida automáticamente a ${IMAGE_PRESETS.card.label} WebP.`);
+    } catch (err) {
+      alert(err?.message || 'No se pudo procesar la imagen seleccionada.');
     } finally {
       setUploadingImage(false);
     }
+  };
+
+  const toggleProductSaleType = (type) => {
+    setProductForm((prev) => {
+      const current = Array.isArray(prev.saleTypes) ? prev.saleTypes : [];
+      const exists = current.includes(type);
+      return {
+        ...prev,
+        saleTypes: exists ? current.filter((t) => t !== type) : [...current, type],
+      };
+    });
   };
 
   const handleApplyProductForm = (e) => {
@@ -129,31 +153,31 @@ export function AdminCatalogTab({ draft, setDraft }) {
     );
   };
 
-  const handleAddDeliveryMethod = () => {
-    const trimmed = newDeliveryMethod.trim();
-    if (!trimmed || deliveryMethods.includes(trimmed)) return;
-    updateShopField('deliveryMethods', [...deliveryMethods, trimmed]);
-    setNewDeliveryMethod('');
+  const handleAddListOption = (field, list, value, resetFn) => {
+    const trimmed = value.trim();
+    if (!trimmed || list.includes(trimmed)) return;
+    updateShopField(field, [...list, trimmed]);
+    resetFn('');
   };
 
-  const handleRemoveDeliveryMethod = (method) => {
-    if (deliveryMethods.length <= 1) return;
+  const handleRemoveListOption = (field, list, item) => {
+    if (list.length <= 1) return;
     updateShopField(
-      'deliveryMethods',
-      deliveryMethods.filter((m) => m !== method)
+      field,
+      list.filter((m) => m !== item)
     );
   };
 
   return (
     <div className="space-y-8">
-      {/* Encabezado y textos de Tienda */}
+      {/* Encabezado, Tipos de Venta, Pago y Entrega */}
       <div className="bg-white rounded-lg shadow-lg p-6 border-2 border-amber-200 space-y-5">
         <div className="flex items-center justify-between border-b border-amber-200 pb-3">
           <h2 className="text-2xl font-serif text-emerald-900 flex items-center">
-            Configuración General de la Tienda Online
+            Condiciones Comerciales y Tipos de Venta
             <InfoTooltip
-              title="Textos y Logística de /ventas"
-              text="Estos textos encabezan la tienda pública y las opciones de entrega que ve el comprador al finalizar su pedido. Todo se guarda en el mismo documento unificado al pulsar 'Guardar Todo'."
+              title="Parámetros de la tienda"
+              text="Define los textos superiores de la tienda y las listas desplegables de tipos de venta, medios de pago y opciones de entrega disponibles para el comprador."
             />
           </h2>
         </div>
@@ -163,14 +187,15 @@ export function AdminCatalogTab({ draft, setDraft }) {
             <label className="block text-sm text-gray-700 mb-1.5 flex items-center">
               Título de la Página de Ventas
               <InfoTooltip
-                title="Encabezado H1 en /ventas"
-                text="Título principal visible arriba del catálogo online. Usar términos claros como 'Ventas al Público' o 'Catálogo de Semillas Certificadas'."
+                title="Encabezado principal"
+                text="Título principal visible en la parte superior del catálogo público."
               />
             </label>
             <input
               type="text"
               value={draft.shop?.title || ''}
               onChange={(e) => updateShopField('title', e.target.value)}
+              placeholder="Título principal del catálogo"
               className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
             />
           </div>
@@ -179,14 +204,15 @@ export function AdminCatalogTab({ draft, setDraft }) {
             <label className="block text-sm text-gray-700 mb-1.5 flex items-center">
               Subtítulo de la Tienda
               <InfoTooltip
-                title="Bajada Comercial"
-                text="Frase breve debajo del título de Ventas que refuerza disponibilidad, certificación y alcance de envíos."
+                title="Descripción superior"
+                text="Subtítulo informativo ubicado debajo del encabezado principal del catálogo."
               />
             </label>
             <input
               type="text"
               value={draft.shop?.subtitle || ''}
               onChange={(e) => updateShopField('subtitle', e.target.value)}
+              placeholder="Subtítulo descriptivo de la tienda"
               className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
             />
           </div>
@@ -194,26 +220,150 @@ export function AdminCatalogTab({ draft, setDraft }) {
 
         <div>
           <label className="block text-sm text-gray-700 mb-1.5 flex items-center">
-            Aviso Informativo en el Checkout
+            Nota Aclaratoria en Confirmación de Pedido
             <InfoTooltip
-              title="Nota previa a confirmar compra"
-              text="Explica al comprador qué ocurre al confirmar el pedido (reserva de stock y redirección a WhatsApp para pago y envío)."
+              title="Aviso previo a confirmar"
+              text="Texto informativo visible en el formulario de cierre de pedido antes del botón de confirmación."
             />
           </label>
           <textarea
             rows={2}
             value={draft.shop?.checkoutNote || ''}
             onChange={(e) => updateShopField('checkoutNote', e.target.value)}
+            placeholder="Nota informativa sobre reserva y coordinación del pedido"
             className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none resize-none"
           />
         </div>
 
-        <div>
-          <label className="block text-sm text-gray-700 mb-2 flex items-center">
+        {/* Tipos de Venta */}
+        <div className="pt-2 border-t border-amber-100">
+          <label className="block text-sm font-medium text-emerald-950 mb-2 flex items-center">
+            Tipos de Venta Habilitados
+            <InfoTooltip
+              title="Modalidades comerciales"
+              text="Opciones que permiten clasificar productos en el catálogo y que el cliente elige al registrar su compra."
+            />
+          </label>
+          <div className="flex flex-wrap gap-2 mb-3">
+            {saleTypes.map((st) => (
+              <span
+                key={st}
+                className="inline-flex items-center gap-2 bg-amber-50 border border-amber-300 text-emerald-950 px-3 py-1.5 rounded-full text-sm"
+              >
+                {st}
+                {saleTypes.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveListOption('saleTypes', saleTypes, st)}
+                    className="text-red-600 hover:text-red-800"
+                    aria-label={`Quitar ${st}`}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+          <div className="flex gap-2 max-w-lg">
+            <input
+              type="text"
+              value={newSaleType}
+              onChange={(e) => setNewSaleType(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddListOption('saleTypes', saleTypes, newSaleType, setNewSaleType);
+                }
+              }}
+              placeholder="Denominación del tipo de venta"
+              className="flex-1 px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none text-sm"
+            />
+            <button
+              type="button"
+              onClick={() =>
+                handleAddListOption('saleTypes', saleTypes, newSaleType, setNewSaleType)
+              }
+              className="bg-emerald-700 text-white px-4 py-2 rounded-lg hover:bg-emerald-800 transition-colors text-sm"
+            >
+              Agregar
+            </button>
+          </div>
+        </div>
+
+        {/* Medios de Pago */}
+        <div className="pt-2 border-t border-amber-100">
+          <label className="block text-sm font-medium text-emerald-950 mb-2 flex items-center">
+            Medios de Pago Admitidos
+            <InfoTooltip
+              title="Formas de pago"
+              text="Listado de opciones de pago que se muestran en el desplegable al confirmar un pedido."
+            />
+          </label>
+          <div className="flex flex-wrap gap-2 mb-3">
+            {paymentMethods.map((pm) => (
+              <span
+                key={pm}
+                className="inline-flex items-center gap-2 bg-amber-50 border border-amber-300 text-emerald-950 px-3 py-1.5 rounded-full text-sm"
+              >
+                {pm}
+                {paymentMethods.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleRemoveListOption('paymentMethods', paymentMethods, pm)
+                    }
+                    className="text-red-600 hover:text-red-800"
+                    aria-label={`Quitar ${pm}`}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+          <div className="flex gap-2 max-w-lg">
+            <input
+              type="text"
+              value={newPaymentMethod}
+              onChange={(e) => setNewPaymentMethod(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddListOption(
+                    'paymentMethods',
+                    paymentMethods,
+                    newPaymentMethod,
+                    setNewPaymentMethod
+                  );
+                }
+              }}
+              placeholder="Denominación del medio de pago"
+              className="flex-1 px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none text-sm"
+            />
+            <button
+              type="button"
+              onClick={() =>
+                handleAddListOption(
+                  'paymentMethods',
+                  paymentMethods,
+                  newPaymentMethod,
+                  setNewPaymentMethod
+                )
+              }
+              className="bg-emerald-700 text-white px-4 py-2 rounded-lg hover:bg-emerald-800 transition-colors text-sm"
+            >
+              Agregar
+            </button>
+          </div>
+        </div>
+
+        {/* Modalidades de Entrega */}
+        <div className="pt-2 border-t border-amber-100">
+          <label className="block text-sm font-medium text-emerald-950 mb-2 flex items-center">
             Modalidades de Entrega Habilitadas
             <InfoTooltip
-              title="Desplegable de Logística en Checkout"
-              text="Opciones que el comprador puede elegir al cerrar su pedido (ej. Envío a campo, Retiro en sucursal, Retiro en planta Rosario)."
+              title="Opciones de despacho"
+              text="Listado de formas de envío o retiro disponibles para seleccionar en el cierre de compra."
             />
           </label>
           <div className="flex flex-wrap gap-2 mb-3">
@@ -226,7 +376,9 @@ export function AdminCatalogTab({ draft, setDraft }) {
                 {deliveryMethods.length > 1 && (
                   <button
                     type="button"
-                    onClick={() => handleRemoveDeliveryMethod(method)}
+                    onClick={() =>
+                      handleRemoveListOption('deliveryMethods', deliveryMethods, method)
+                    }
                     className="text-red-600 hover:text-red-800"
                     aria-label={`Quitar ${method}`}
                   >
@@ -244,15 +396,27 @@ export function AdminCatalogTab({ draft, setDraft }) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-                  handleAddDeliveryMethod();
+                  handleAddListOption(
+                    'deliveryMethods',
+                    deliveryMethods,
+                    newDeliveryMethod,
+                    setNewDeliveryMethod
+                  );
                 }
               }}
-              placeholder="Nueva modalidad de entrega..."
+              placeholder="Denominación de la modalidad de entrega"
               className="flex-1 px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none text-sm"
             />
             <button
               type="button"
-              onClick={handleAddDeliveryMethod}
+              onClick={() =>
+                handleAddListOption(
+                  'deliveryMethods',
+                  deliveryMethods,
+                  newDeliveryMethod,
+                  setNewDeliveryMethod
+                )
+              }
               className="bg-emerald-700 text-white px-4 py-2 rounded-lg hover:bg-emerald-800 transition-colors text-sm"
             >
               Agregar
@@ -268,12 +432,12 @@ export function AdminCatalogTab({ draft, setDraft }) {
             <h2 className="text-2xl font-serif text-emerald-900 flex items-center">
               Inventario y Catálogo de Productos ({products.length})
               <InfoTooltip
-                title="Edición Unificada de Bajo Consumo"
-                text="Podés ajustar precios, stock o visibilidad directamente en la tabla y luego pulsar 'Guardar Todo en Firebase' arriba. Así actualizás 1 o 50 productos consumiendo 1 sola escritura."
+                title="Gestión consolidada"
+                text="Permite editar precios, existencias y visibilidad en lote y publicar todo junto en una única operación sobre Firebase."
               />
             </h2>
             <p className="text-sm text-gray-600">
-              Los productos activos aparecen en /ventas y generan fichas estructuradas para Google.
+              Las imágenes subidas se ajustan automáticamente a {IMAGE_PRESETS.card.label}.
             </p>
           </div>
 
@@ -294,7 +458,7 @@ export function AdminCatalogTab({ draft, setDraft }) {
           >
             <div className="flex items-center justify-between border-b border-emerald-200 pb-3">
               <h3 className="text-xl font-serif text-emerald-900">
-                {editingId !== null ? 'Editar Producto' : 'Agregar Nuevo Producto al Catálogo'}
+                {editingId !== null ? 'Editar Producto' : 'Agregar Nuevo Producto'}
               </h3>
               <button
                 type="button"
@@ -308,10 +472,10 @@ export function AdminCatalogTab({ draft, setDraft }) {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="md:col-span-2">
                 <label className="block text-sm text-gray-700 mb-1 flex items-center">
-                  Nombre Comercial del Producto *
+                  Nombre del Producto *
                   <InfoTooltip
-                    title="Nombre para Tienda y Google"
-                    text="Incluí el cultivo y tipo o ciclo (ej. 'Semillas de Trigo Ciclo Intermedio') para mejorar búsquedas en la tienda y posicionamiento SEO."
+                    title="Denominación comercial"
+                    text="Nombre con el que se identifica el artículo en la tienda y en los motores de búsqueda."
                   />
                 </label>
                 <input
@@ -319,17 +483,17 @@ export function AdminCatalogTab({ draft, setDraft }) {
                   required
                   value={productForm.name}
                   onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
-                  placeholder="Ej: Semillas de Soja Grupo IV Corto"
+                  placeholder="Nombre del producto"
                   className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg bg-white focus:border-emerald-600 focus:outline-none"
                 />
               </div>
 
               <div>
                 <label className="block text-sm text-gray-700 mb-1 flex items-center">
-                  Categoría / Cultivo *
+                  Categoría *
                   <InfoTooltip
-                    title="Filtro Rápido de Cultivo"
-                    text="Agrupa los productos en botones de filtro dentro de /ventas (ej. Trigo, Maíz, Girasol, Soja, Pasturas)."
+                    title="Agrupación de filtro"
+                    text="Categoría utilizada para generar los botones de filtrado rápido en el catálogo."
                   />
                 </label>
                 <input
@@ -337,7 +501,7 @@ export function AdminCatalogTab({ draft, setDraft }) {
                   required
                   value={productForm.category}
                   onChange={(e) => setProductForm({ ...productForm, category: e.target.value })}
-                  placeholder="Ej: Trigo"
+                  placeholder="Categoría del producto"
                   className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg bg-white focus:border-emerald-600 focus:outline-none"
                 />
               </div>
@@ -348,8 +512,8 @@ export function AdminCatalogTab({ draft, setDraft }) {
                 <label className="block text-sm text-gray-700 mb-1 flex items-center">
                   Presentación / Unidad *
                   <InfoTooltip
-                    title="Unidad de Venta"
-                    text="Indica qué incluye el precio unitario (ej. 'Bolsa 40 kg', 'Bolsa 80.000 semillas', 'Big Bag 1000 kg')."
+                    title="Formato de venta"
+                    text="Unidad física o presentación comercial a la que corresponde el precio unitario."
                   />
                 </label>
                 <input
@@ -357,7 +521,7 @@ export function AdminCatalogTab({ draft, setDraft }) {
                   required
                   value={productForm.unit}
                   onChange={(e) => setProductForm({ ...productForm, unit: e.target.value })}
-                  placeholder="Bolsa 40 kg"
+                  placeholder="Unidad o presentación comercial"
                   className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg bg-white focus:border-emerald-600 focus:outline-none"
                 />
               </div>
@@ -366,8 +530,8 @@ export function AdminCatalogTab({ draft, setDraft }) {
                 <label className="block text-sm text-gray-700 mb-1 flex items-center">
                   Precio Unitario (ARS) *
                   <InfoTooltip
-                    title="Precio en Pesos Argentinos"
-                    text="Valor numérico sin puntos ni símbolo $. El sistema lo formatea automáticamente y lo informa en el esquema Product de Google."
+                    title="Valor monetario"
+                    text="Importe numérico en pesos argentinos por cada unidad o presentación."
                   />
                 </label>
                 <input
@@ -385,8 +549,8 @@ export function AdminCatalogTab({ draft, setDraft }) {
                 <label className="block text-sm text-gray-700 mb-1 flex items-center">
                   Stock Disponible *
                   <InfoTooltip
-                    title="Control Automático de Inventario"
-                    text="Cantidad disponible para venta inmediata. Cada pedido confirmado en la web descuenta automáticamente las unidades compradas."
+                    title="Unidades en existencia"
+                    text="Cantidad actual disponible para la venta; se descuenta automáticamente con cada pedido."
                   />
                 </label>
                 <input
@@ -400,19 +564,46 @@ export function AdminCatalogTab({ draft, setDraft }) {
               </div>
             </div>
 
+            {saleTypes.length > 0 && (
+              <div>
+                <label className="block text-sm text-gray-700 mb-1.5">
+                  Tipos de Venta Aplicables a este Producto
+                </label>
+                <div className="flex flex-wrap gap-3">
+                  {saleTypes.map((st) => {
+                    const checked = (productForm.saleTypes || []).includes(st);
+                    return (
+                      <label
+                        key={st}
+                        className="inline-flex items-center gap-2 bg-white border border-amber-200 px-3 py-1.5 rounded-lg text-sm cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleProductSaleType(st)}
+                          className="w-4 h-4 accent-emerald-700"
+                        />
+                        <span>{st}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="block text-sm text-gray-700 mb-1 flex items-center">
-                Ficha Técnica Breve (opcional)
+                Especificación Técnica Breve (opcional)
                 <InfoTooltip
-                  title="Etiqueta Técnica Destacada"
-                  text="Se muestra resaltada en ámbar en la tarjeta de venta (ej. 'Poder germinativo >95% • Pureza 99% • Fiscalizada INASE')."
+                  title="Resumen técnico"
+                  text="Línea destacada dentro de la tarjeta del producto para resaltar datos técnicos."
                 />
               </label>
               <input
                 type="text"
                 value={productForm.specs}
                 onChange={(e) => setProductForm({ ...productForm, specs: e.target.value })}
-                placeholder="Poder germinativo >95% • Pureza 99% • Curado en origen"
+                placeholder="Datos técnicos breves del producto"
                 className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg bg-white focus:border-emerald-600 focus:outline-none"
               />
             </div>
@@ -424,6 +615,7 @@ export function AdminCatalogTab({ draft, setDraft }) {
                 required
                 value={productForm.description}
                 onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
+                placeholder="Descripción detallada del artículo"
                 className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg bg-white focus:border-emerald-600 focus:outline-none resize-none"
               />
             </div>
@@ -431,10 +623,10 @@ export function AdminCatalogTab({ draft, setDraft }) {
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
               <div className="md:col-span-7">
                 <label className="block text-sm text-gray-700 mb-1 flex items-center">
-                  Imagen del Producto (URL o Subida Optimizada)
+                  Imagen del Producto ({IMAGE_PRESETS.card.label})
                   <InfoTooltip
-                    title="Compresión WebP Automática"
-                    text="Podés pegar un enlace directo o subir una foto desde tu equipo. El sistema la comprime automáticamente a formato WebP liviano para no consumir espacio innecesario en Firebase Storage."
+                    title="Ajuste automático de dimensiones"
+                    text="Valida el archivo y lo redimensiona automáticamente a proporción 4:3 (800 × 600 px) en formato WebP."
                   />
                 </label>
                 <div className="flex gap-2">
@@ -442,12 +634,12 @@ export function AdminCatalogTab({ draft, setDraft }) {
                     type="text"
                     value={productForm.image}
                     onChange={(e) => setProductForm({ ...productForm, image: e.target.value })}
-                    placeholder="https://..."
+                    placeholder="Enlace directo de imagen o usar botón de subida"
                     className="flex-1 px-4 py-2 border-2 border-gray-300 rounded-lg bg-white focus:border-emerald-600 focus:outline-none text-sm"
                   />
                   <label className="bg-emerald-800 text-amber-300 px-4 py-2 rounded-lg hover:bg-emerald-900 transition-colors cursor-pointer inline-flex items-center gap-2 text-sm whitespace-nowrap">
                     <Upload className="w-4 h-4" />
-                    <span>{uploadingImage ? 'Optimizando...' : 'Subir Foto'}</span>
+                    <span>{uploadingImage ? 'Ajustando...' : 'Subir Foto'}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -456,6 +648,9 @@ export function AdminCatalogTab({ draft, setDraft }) {
                     />
                   </label>
                 </div>
+                {uploadNotice && (
+                  <p className="text-xs text-emerald-800 mt-1">{uploadNotice}</p>
+                )}
               </div>
 
               <div className="md:col-span-5 flex flex-wrap items-center gap-6 pt-4">
@@ -509,7 +704,7 @@ export function AdminCatalogTab({ draft, setDraft }) {
             <thead className="bg-emerald-800 text-white text-sm">
               <tr>
                 <th className="px-4 py-3.5">Producto</th>
-                <th className="px-4 py-3.5">Cultivo / Unidad</th>
+                <th className="px-4 py-3.5">Categoría / Unidad</th>
                 <th className="px-4 py-3.5 text-right">Precio (ARS)</th>
                 <th className="px-4 py-3.5 text-center">Stock</th>
                 <th className="px-4 py-3.5 text-center">Estado</th>
