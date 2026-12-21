@@ -9,8 +9,10 @@ Esta guía detalla cómo conectar el proyecto con Firebase utilizando la arquite
 1. Ingresá a [Firebase Console](https://console.firebase.google.com/) y creá un proyecto nuevo (ej. `super-campo-prod`).
 2. **Authentication**:
    - Ir a **Build > Authentication > Comenzar**.
-   - En la pestaña **Sign-in method**, habilitar **Correo electrónico/contraseña**.
-   - En la pestaña **Users**, hacer clic en **Agregar usuario** y crear la cuenta del administrador (correo y contraseña con los que ingresará en `/admin`).
+   - En la pestaña **Sign-in method**, habilitar **Correo electrónico/contraseña** (y opcionalmente **Vínculo del correo electrónico / acceso sin contraseña**, ya soportado de forma nativa en `/admin`).
+   - En la pestaña **Users**, hacer clic en **Agregar usuario** y crear la cuenta del administrador.
+   - **Paso clave de seguridad (especialmente con Vínculo al correo activado)**: ir a **Authentication > Configuración (Settings) > Acciones del usuario** y **desmarcar** *"Habilitar la opción de crear (registrarse)"*, de modo que solo los correos dados de alta manualmente en *Users* puedan iniciar sesión.
+   - En **Authentication > Configuración (Settings) > Dominios autorizados**, agregar el dominio de Vercel y el dominio propio definitivo.
 3. **Firestore Database**:
    - Ir a **Build > Firestore Database > Crear base de datos**.
    - Elegir ubicación `southamerica-east1` (São Paulo, menor latencia para Argentina) en modo producción.

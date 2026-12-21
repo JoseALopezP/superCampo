@@ -4,6 +4,9 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
+  sendSignInLinkToEmail,
+  isSignInWithEmailLink,
+  signInWithEmailLink,
   signOut,
 } from 'firebase/auth';
 import {
@@ -20,6 +23,7 @@ import {
   CheckCircle,
   Database,
   ExternalLink,
+  Mail,
 } from 'lucide-react';
 import Link from 'next/link';
 import { auth, isFirebaseConfigured } from '@/firebase/config';
@@ -31,6 +35,8 @@ import { AdminContactTab } from '@/components/admin/AdminContactTab';
 import { AdminSeoTab } from '@/components/admin/AdminSeoTab';
 import { AdminInboxTab } from '@/components/admin/AdminInboxTab';
 
+const EMAIL_LINK_STORAGE_KEY = 'supercampo_admin_email_signin';
+
 export default function AdminPage() {
   const { siteData, refreshSiteData, saveSiteData } = useSite();
 
@@ -38,6 +44,8 @@ export default function AdminPage() {
   const [authChecking, setAuthChecking] = useState(isFirebaseConfigured);
   const [localPreviewSession, setLocalPreviewSession] = useState(false);
 
+  const [loginMode, setLoginMode] = useState('password'); // 'password' | 'email-link' | 'confirm-link'
+  const [pendingEmailLinkUrl, setPendingEmailLinkUrl] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
@@ -54,10 +62,41 @@ export default function AdminPage() {
       setAuthChecking(false);
       return;
     }
+
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
       setAuthChecking(false);
     });
+
+    // Detectar retorno desde vínculo de acceso sin contraseña enviado al correo
+    if (typeof window !== 'undefined' && isSignInWithEmailLink(auth, window.location.href)) {
+      const currentHref = window.location.href;
+      const savedEmail = window.localStorage.getItem(EMAIL_LINK_STORAGE_KEY);
+
+      if (savedEmail) {
+        setSigningIn(true);
+        signInWithEmailLink(auth, savedEmail, currentHref)
+          .then(() => {
+            window.localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
+            window.history.replaceState({}, document.title, window.location.pathname);
+          })
+          .catch(() => {
+            setAuthError(
+              'El vínculo de acceso expiró o ya fue utilizado. Solicitá un vínculo nuevo.'
+            );
+            window.history.replaceState({}, document.title, window.location.pathname);
+          })
+          .finally(() => {
+            setSigningIn(false);
+          });
+      } else {
+        // Si abrió el correo desde otro navegador o dispositivo, pedir confirmación del email
+        setPendingEmailLinkUrl(currentHref);
+        setLoginMode('confirm-link');
+        setAuthChecking(false);
+      }
+    }
+
     return () => unsubscribe();
   }, []);
 
@@ -102,9 +141,44 @@ export default function AdminPage() {
 
     setSigningIn(true);
     try {
-      await signInWithEmailAndPassword(auth, email.trim(), password);
+      if (loginMode === 'confirm-link' && pendingEmailLinkUrl) {
+        await signInWithEmailLink(auth, email.trim(), pendingEmailLinkUrl);
+        if (typeof window !== 'undefined') {
+          window.localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+        setPendingEmailLinkUrl('');
+        setLoginMode('password');
+      } else if (loginMode === 'email-link') {
+        const actionCodeSettings = {
+          url: `${window.location.origin}/admin`,
+          handleCodeInApp: true,
+        };
+        await sendSignInLinkToEmail(auth, email.trim(), actionCodeSettings);
+        window.localStorage.setItem(EMAIL_LINK_STORAGE_KEY, email.trim());
+        setResetNotice(
+          `Enviamos un vínculo de acceso directo a ${email.trim()}. Abrí el correo y tocá el enlace para ingresar sin contraseña.`
+        );
+      } else {
+        await signInWithEmailAndPassword(auth, email.trim(), password);
+      }
     } catch {
-      setAuthError('Correo o contraseña incorrectos, o usuario no habilitado en Firebase Auth.');
+      if (loginMode === 'email-link') {
+        setAuthError(
+          'No se pudo enviar el vínculo de acceso. Verificá que el correo esté autorizado y que el dominio esté habilitado en Firebase Authentication.'
+        );
+      } else if (loginMode === 'confirm-link') {
+        setAuthError(
+          'El correo no coincide con el vínculo enviado o el enlace ya expiró. Solicitá uno nuevo.'
+        );
+        if (typeof window !== 'undefined') {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+        setPendingEmailLinkUrl('');
+        setLoginMode('email-link');
+      } else {
+        setAuthError('Correo o contraseña incorrectos, o usuario no habilitado en Firebase Auth.');
+      }
     } finally {
       setSigningIn(false);
     }
@@ -185,6 +259,51 @@ export default function AdminPage() {
           </div>
 
           <div className="p-8 space-y-5">
+            {loginMode !== 'confirm-link' ? (
+              <div className="flex items-center gap-2 bg-amber-50 p-1.5 rounded-lg border border-amber-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginMode('password');
+                    setAuthError('');
+                    setResetNotice('');
+                  }}
+                  className={`flex-1 py-2 px-3 rounded-md text-xs sm:text-sm font-medium transition-colors ${
+                    loginMode === 'password'
+                      ? 'bg-emerald-800 text-white shadow'
+                      : 'text-emerald-900 hover:bg-amber-100'
+                  }`}
+                >
+                  Con Contraseña
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginMode('email-link');
+                    setAuthError('');
+                    setResetNotice('');
+                  }}
+                  className={`flex-1 py-2 px-3 rounded-md text-xs sm:text-sm font-medium transition-colors inline-flex items-center justify-center gap-1.5 ${
+                    loginMode === 'email-link'
+                      ? 'bg-emerald-800 text-white shadow'
+                      : 'text-emerald-900 hover:bg-amber-100'
+                  }`}
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>Vínculo al Correo</span>
+                </button>
+                <InfoTooltip
+                  align="right"
+                  title="Dos Métodos de Ingreso Seguro"
+                  text="Podés entrar con tu contraseña habitual o elegir 'Vínculo al Correo' para recibir un enlace único en tu casilla e ingresar con un clic sin escribir contraseña."
+                />
+              </div>
+            ) : (
+              <div className="bg-amber-50 border border-amber-300 text-emerald-950 text-sm rounded-lg p-3.5">
+                Confirmá tu dirección de correo electrónico para finalizar el acceso mediante el vínculo recibido.
+              </div>
+            )}
+
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label htmlFor="admin-email" className="block text-sm text-gray-700 mb-1.5">
@@ -202,21 +321,23 @@ export default function AdminPage() {
                 />
               </div>
 
-              <div>
-                <label htmlFor="admin-password" className="block text-sm text-gray-700 mb-1.5">
-                  Contraseña
-                </label>
-                <input
-                  id="admin-password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
+              {loginMode === 'password' && (
+                <div>
+                  <label htmlFor="admin-password" className="block text-sm text-gray-700 mb-1.5">
+                    Contraseña
+                  </label>
+                  <input
+                    id="admin-password"
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
+                  />
+                </div>
+              )}
 
               {authError && (
                 <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-3">
@@ -225,7 +346,7 @@ export default function AdminPage() {
               )}
 
               {resetNotice && (
-                <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm rounded-lg p-3">
+                <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm rounded-lg p-3 leading-relaxed">
                   {resetNotice}
                 </div>
               )}
@@ -235,19 +356,27 @@ export default function AdminPage() {
                 disabled={signingIn}
                 className="w-full bg-emerald-700 text-white py-3.5 rounded-lg hover:bg-emerald-800 disabled:opacity-60 transition-colors font-medium text-lg"
               >
-                {signingIn ? 'Ingresando...' : 'Iniciar Sesión'}
+                {signingIn
+                  ? 'Procesando...'
+                  : loginMode === 'email-link'
+                  ? 'Enviar Vínculo de Acceso'
+                  : loginMode === 'confirm-link'
+                  ? 'Confirmar Correo e Ingresar'
+                  : 'Iniciar Sesión'}
               </button>
             </form>
 
-            <div className="text-center">
-              <button
-                type="button"
-                onClick={handlePasswordReset}
-                className="text-sm text-emerald-800 hover:text-emerald-950 underline"
-              >
-                ¿Olvidaste tu contraseña?
-              </button>
-            </div>
+            {loginMode === 'password' && (
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={handlePasswordReset}
+                  className="text-sm text-emerald-800 hover:text-emerald-950 underline"
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+              </div>
+            )}
 
             {!isFirebaseConfigured && (
               <div className="pt-4 border-t border-amber-200 space-y-3">
