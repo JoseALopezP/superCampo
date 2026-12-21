@@ -151,8 +151,8 @@ export function AdminInboxTab() {
             </button>
 
             <InfoTooltip
-              title="Bandeja consolidada"
-              text="Concentra todos los pedidos en un único documento y todas las consultas en otro para reducir al mínimo las lecturas sobre Firebase."
+              title="Registro comercial"
+              text="Reúne en un solo lugar las órdenes de compra de la tienda y los mensajes enviados desde el formulario de contacto."
             />
           </div>
 

@@ -26,9 +26,9 @@ Este documento constituye la referencia técnica obligatoria para cualquier iter
    - El acceso se realiza exclusivamente ingresando la ruta `/admin` en el navegador y autenticándose mediante **Firebase Authentication (Email y Contraseña)**.
    - La ruta `/admin` (al igual que `/carrito`) debe permanecer siempre con `robots: { index: false, follow: false }` y bloqueada en `app/robots.js`.
 
-4. **Ayuda Contextual e Indicadores sin Textos Prefabricados ni Ejemplos**:
+4. **Ayuda Contextual e Indicadores sin Textos Prefabricados, Ejemplos ni Jerga de Desarrollo**:
    - Los textos base del sitio (`lib/defaultSiteData.js`), las sugerencias de campos (`placeholder`) y los botones de ayuda contextual (`components/common/InfoTooltip.jsx`) deben **indicar qué es cada bloque o dato** de forma directa, sin inventar textos narrativos prefabricados ni incluir listas de ejemplos.
-   - Al agregar nuevas funciones en el futuro, incorporar siempre su indicador descriptivo y su `InfoTooltip` correspondiente.
+   - **Prohibido mostrar detalles técnicos de desarrollo o infraestructura en la interfaz**: ningún cartel, alerta, botón ni tooltip visible en producción puede mencionar nombres de bases de datos, pesos de documentos en KB, cantidad de lecturas/escrituras, variables de entorno ni detalles internos de implementación. Esa información pertenece exclusivamente a la documentación técnica del repositorio.
 
 5. **Control de Dimensiones de Imágenes e Ícono Editable (`lib/imageUtils.js` y `BrandIcon.jsx`)**:
    - Toda subida valida peso máximo de entrada y redimensiona automáticamente al formato WebP exacto de cada ubicación (`icon`: `128 × 128 px`, `hero`: `1600 × 900 px`, `card`: `800 × 600 px`, `about`: `1000 × 800 px`, `og`: `1200 × 630 px`).

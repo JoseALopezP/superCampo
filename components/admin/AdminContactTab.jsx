@@ -38,7 +38,7 @@ export function AdminContactTab({ draft, setDraft }) {
     try {
       const url = await uploadOptimizedImage(file, 'brand', 'icon');
       updateBrand('logoIconUrl', url);
-      setIconNotice(`Ícono ajustado automáticamente a ${IMAGE_PRESETS.icon.label} WebP.`);
+      setIconNotice(`Ícono ajustado automáticamente a ${IMAGE_PRESETS.icon.label}.`);
     } catch (err) {
       alert(err?.message || 'No se pudo procesar la imagen del ícono.');
     } finally {

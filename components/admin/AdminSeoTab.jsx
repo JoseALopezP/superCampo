@@ -42,7 +42,7 @@ export function AdminSeoTab({ draft, setDraft }) {
       const url = await uploadOptimizedImage(file, 'seo', 'og');
       updateSeo('ogImage', url);
     } catch (err) {
-      alert(err?.message || 'No se pudo subir la imagen social.');
+      alert(err?.message || 'No se pudo subir la imagen.');
     } finally {
       setUploadingOg(false);
     }
@@ -53,15 +53,15 @@ export function AdminSeoTab({ draft, setDraft }) {
 
   return (
     <div className="space-y-8">
-      {/* VISTA PREVIA EN VIVO EN GOOGLE Y WHATSAPP */}
+      {/* VISTA PREVIA EN BUSCADOR Y WHATSAPP */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-lg shadow-lg p-6 border-2 border-amber-200">
           <div className="flex items-center gap-2 text-emerald-900 font-serif text-lg mb-3">
             <Globe className="w-5 h-5 text-emerald-700" />
-            <span>Vista Previa en Buscador</span>
+            <span>Vista Previa en Buscadores</span>
             <InfoTooltip
-              title="Resultado orgánico"
-              text="Representación visual de cómo los motores de búsqueda presentan el título, dominio y descripción del sitio."
+              title="Apariencia en búsquedas"
+              text="Muestra cómo ven los potenciales clientes el título y la descripción de la empresa en los resultados de búsqueda."
             />
           </div>
           <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-1">
@@ -69,10 +69,10 @@ export function AdminSeoTab({ draft, setDraft }) {
               {seo.canonicalUrl || 'https://tudominio.com.ar'}
             </p>
             <p className="text-lg text-blue-800 font-medium leading-snug line-clamp-1">
-              {seo.siteTitle || 'Título SEO de la página'}
+              {seo.siteTitle || 'Título de la página principal'}
             </p>
             <p className="text-sm text-gray-600 line-clamp-2 leading-relaxed">
-              {seo.metaDescription || 'Descripción meta en resultados de búsqueda.'}
+              {seo.metaDescription || 'Descripción breve en resultados de búsqueda.'}
             </p>
           </div>
         </div>
@@ -83,8 +83,8 @@ export function AdminSeoTab({ draft, setDraft }) {
             <span>Vista Previa en WhatsApp y Redes</span>
             <InfoTooltip
               align="right"
-              title="Tarjeta OpenGraph"
-              text="Miniatura desplegada automáticamente al compartir el enlace del sitio en aplicaciones de mensajería o redes sociales."
+              title="Tarjeta al compartir"
+              text="Miniatura que aparece automáticamente cuando se envía el enlace de la página por WhatsApp o redes sociales."
             />
           </div>
           <div className="bg-emerald-50/50 border border-emerald-200 rounded-lg overflow-hidden flex items-center gap-3 p-3">
@@ -108,13 +108,13 @@ export function AdminSeoTab({ draft, setDraft }) {
         </div>
       </div>
 
-      {/* METADATOS PRINCIPALES DE BÚSQUEDA */}
+      {/* TEXTOS PARA BUSCADORES */}
       <div className="bg-white rounded-lg shadow-lg p-6 border-2 border-amber-200 space-y-5">
         <h2 className="text-2xl font-serif text-emerald-900 border-b border-amber-200 pb-3 flex items-center">
-          Metadatos de Posicionamiento en Buscadores
+          Información para Buscadores
           <InfoTooltip
-            title="Etiquetas HTML de servidor"
-            text="Configura las etiquetas title, meta description, keywords y canonical entregadas en el código fuente inicial a los rastreadores."
+            title="Presencia en búsquedas"
+            text="Define los títulos, resúmenes y términos clave con los que los buscadores presentan el sitio a nuevos clientes."
           />
         </h2>
 
@@ -122,10 +122,10 @@ export function AdminSeoTab({ draft, setDraft }) {
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-sm text-gray-700 flex items-center">
-                Título SEO de la Portada
+                Título de Portada en Buscadores
                 <InfoTooltip
-                  title="Etiqueta title principal"
-                  text="Encabezado del documento para la página de inicio; longitud recomendada entre 50 y 60 caracteres."
+                  title="Título principal"
+                  text="Encabezado azul que aparece en resultados de búsqueda; extensión sugerida entre 50 y 60 caracteres."
                 />
               </label>
               <span
@@ -146,10 +146,10 @@ export function AdminSeoTab({ draft, setDraft }) {
 
           <div>
             <label className="block text-sm text-gray-700 mb-1 flex items-center">
-              Título SEO de la Tienda (/ventas)
+              Título de la Tienda en Buscadores
               <InfoTooltip
-                title="Etiqueta title del catálogo"
-                text="Encabezado específico de la sección de ventas online para búsquedas comerciales."
+                title="Título de ventas"
+                text="Encabezado con el que aparece la sección de catálogo online en resultados de búsqueda."
               />
             </label>
             <input
@@ -165,10 +165,10 @@ export function AdminSeoTab({ draft, setDraft }) {
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-sm text-gray-700 flex items-center">
-                Meta Descripción de Portada
+                Descripción de Portada en Buscadores
                 <InfoTooltip
                   title="Resumen de inicio"
-                  text="Síntesis del sitio mostrada bajo el título en resultados de búsqueda; longitud recomendada entre 120 y 160 caracteres."
+                  text="Texto breve visible debajo del título en resultados de búsqueda; extensión sugerida entre 120 y 160 caracteres."
                 />
               </label>
               <span
@@ -189,10 +189,10 @@ export function AdminSeoTab({ draft, setDraft }) {
 
           <div>
             <label className="block text-sm text-gray-700 mb-1 flex items-center">
-              Meta Descripción de Tienda (/ventas)
+              Descripción de la Tienda en Buscadores
               <InfoTooltip
                 title="Resumen del catálogo"
-                text="Síntesis comercial específica para la URL de ventas online."
+                text="Texto descriptivo que acompaña el enlace directo a la página de ventas online."
               />
             </label>
             <textarea
@@ -208,8 +208,8 @@ export function AdminSeoTab({ draft, setDraft }) {
           <label className="block text-sm text-gray-700 mb-1 flex items-center">
             Palabras Clave (separadas por coma)
             <InfoTooltip
-              title="Términos asociados"
-              text="Listado de términos vinculados a la actividad comercial separados mediante comas."
+              title="Términos de búsqueda"
+              text="Palabras y frases relacionadas con los productos y la ubicación del negocio separadas por comas."
             />
           </label>
           <input
@@ -223,17 +223,17 @@ export function AdminSeoTab({ draft, setDraft }) {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
           <div className="md:col-span-7">
             <label className="block text-sm text-gray-700 mb-1 flex items-center">
-              Dominio / URL Canónica Oficial
+              Dirección Web Oficial del Sitio
               <InfoTooltip
-                title="Dirección principal"
-                text="URL base con protocolo https utilizada para generar enlaces canónicos, sitemap.xml y robots.txt."
+                title="Dominio principal"
+                text="Dirección web completa del comercio comenzando con https://."
               />
             </label>
             <input
               type="url"
               value={seo.canonicalUrl || ''}
               onChange={(e) => updateSeo('canonicalUrl', e.target.value)}
-              placeholder="URL oficial del sitio con https://"
+              placeholder="Dirección oficial del sitio con https://"
               className="w-full px-4 py-2.5 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
             />
           </div>
@@ -247,25 +247,25 @@ export function AdminSeoTab({ draft, setDraft }) {
                 className="w-4 h-4 accent-emerald-700"
               />
               <span className="text-sm font-medium text-emerald-950">
-                Permitir indexación en buscadores
+                Mostrar sitio en buscadores
               </span>
               <InfoTooltip
                 align="right"
-                title="Directiva robots"
-                text="Habilita el rastreo e indexación de las páginas públicas. El panel administrativo permanece siempre excluido."
+                title="Visibilidad pública"
+                text="Permite que el sitio aparezca en los resultados de búsqueda."
               />
             </label>
           </div>
         </div>
       </div>
 
-      {/* TARJETA SOCIAL OPENGRAPH */}
+      {/* TARJETA AL COMPARTIR ENLACE */}
       <div className="bg-white rounded-lg shadow-lg p-6 border-2 border-amber-200 space-y-4">
         <h2 className="text-2xl font-serif text-emerald-900 border-b border-amber-200 pb-3 flex items-center">
-          Tarjeta para Compartir Enlaces (OpenGraph)
+          Apariencia al Compartir el Enlace
           <InfoTooltip
-            title="Metadatos sociales"
-            text="Define el título, descripción e imagen convertida automáticamente a 1200 × 630 px al compartir el sitio."
+            title="Vista previa en mensajes"
+            text="Configura la imagen, el título y el resumen que ven tus contactos al compartirles el enlace del sitio."
           />
         </h2>
 
@@ -281,7 +281,7 @@ export function AdminSeoTab({ draft, setDraft }) {
           </div>
           <div>
             <label className="block text-sm text-gray-700 mb-1">
-              Imagen Social ({IMAGE_PRESETS.og.label})
+              Imagen al Compartir ({IMAGE_PRESETS.og.label})
             </label>
             <div className="flex gap-2">
               <input
@@ -314,13 +314,13 @@ export function AdminSeoTab({ draft, setDraft }) {
         </div>
       </div>
 
-      {/* DATOS ESTRUCTURADOS SCHEMA.ORG */}
+      {/* FICHA COMERCIAL DEL NEGOCIO */}
       <div className="bg-white rounded-lg shadow-lg p-6 border-2 border-amber-200 space-y-4">
         <h2 className="text-2xl font-serif text-emerald-900 border-b border-amber-200 pb-3 flex items-center">
-          Datos Estructurados de Negocio Local (JSON-LD)
+          Ficha Comercial para Buscadores
           <InfoTooltip
-            title="Esquema LocalBusiness"
-            text="Información semántica invisible en pantalla que identifica razón social, ubicación física y horario ante motores de búsqueda."
+            title="Identificación comercial"
+            text="Datos oficiales de razón social y ubicación física utilizados por los buscadores para ubicar regionalmente a la empresa."
           />
         </h2>
 
@@ -335,7 +335,7 @@ export function AdminSeoTab({ draft, setDraft }) {
             />
           </div>
           <div>
-            <label className="block text-sm text-gray-700 mb-1">Año de Fundación</label>
+            <label className="block text-sm text-gray-700 mb-1">Año de Inicio</label>
             <input
               type="text"
               value={schema.foundingYear || ''}
@@ -346,10 +346,10 @@ export function AdminSeoTab({ draft, setDraft }) {
           </div>
           <div>
             <label className="block text-sm text-gray-700 mb-1 flex items-center">
-              Horario Estructurado
+              Franja Horaria Comercial
               <InfoTooltip
-                title="Especificación horaria"
-                text=" Franja de atención expresada bajo nomenclatura estándar de días y horas."
+                title="Horario comercial"
+                text="Días y horarios habituales de atención informados a los buscadores."
               />
             </label>
             <input

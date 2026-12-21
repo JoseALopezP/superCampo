@@ -96,7 +96,7 @@ export function AdminCatalogTab({ draft, setDraft }) {
     try {
       const url = await uploadOptimizedImage(file, 'products', 'card');
       setProductForm((prev) => ({ ...prev, image: url }));
-      setUploadNotice(`Imagen convertida automáticamente a ${IMAGE_PRESETS.card.label} WebP.`);
+      setUploadNotice(`Imagen ajustada automáticamente a ${IMAGE_PRESETS.card.label}.`);
     } catch (err) {
       alert(err?.message || 'No se pudo procesar la imagen seleccionada.');
     } finally {
@@ -432,8 +432,8 @@ export function AdminCatalogTab({ draft, setDraft }) {
             <h2 className="text-2xl font-serif text-emerald-900 flex items-center">
               Inventario y Catálogo de Productos ({products.length})
               <InfoTooltip
-                title="Gestión consolidada"
-                text="Permite editar precios, existencias y visibilidad en lote y publicar todo junto en una única operación sobre Firebase."
+                title="Edición de inventario"
+                text="Permite ajustar precios, existencias y visibilidad directamente desde la tabla antes de guardar los cambios."
               />
             </h2>
             <p className="text-sm text-gray-600">
@@ -625,8 +625,8 @@ export function AdminCatalogTab({ draft, setDraft }) {
                 <label className="block text-sm text-gray-700 mb-1 flex items-center">
                   Imagen del Producto ({IMAGE_PRESETS.card.label})
                   <InfoTooltip
-                    title="Ajuste automático de dimensiones"
-                    text="Valida el archivo y lo redimensiona automáticamente a proporción 4:3 (800 × 600 px) en formato WebP."
+                    title="Ajuste automático de tamaño"
+                    text="Adapta automáticamente la fotografía subida a las medidas de la tarjeta para mantener una presentación uniforme."
                   />
                 </label>
                 <div className="flex gap-2">

@@ -36,8 +36,7 @@ export async function POST(request) {
       return NextResponse.json(
         {
           sent: false,
-          reason:
-            'Variables SMTP_USER y SMTP_PASS pendientes de configurar en el servidor.',
+          reason: 'El servicio de salida de correo aún no fue habilitado.',
         },
         { status: 200 }
       );

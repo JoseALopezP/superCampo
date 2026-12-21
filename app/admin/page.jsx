@@ -20,7 +20,6 @@ import {
   Search,
   Inbox,
   CheckCircle,
-  Database,
   ExternalLink,
   Mail,
   Bell,
@@ -120,14 +119,7 @@ export default function AdminPage() {
     return JSON.stringify(draft) !== JSON.stringify(siteData);
   }, [draft, siteData]);
 
-  const docSizeKb = useMemo(() => {
-    try {
-      const bytes = new Blob([JSON.stringify(draft)]).size;
-      return (bytes / 1024).toFixed(1);
-    } catch {
-      return '0.0';
-    }
-  }, [draft]);
+  const isDevEnv = process.env.NODE_ENV === 'development';
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -135,9 +127,7 @@ export default function AdminPage() {
     setResetNotice('');
 
     if (!isFirebaseConfigured) {
-      setAuthError(
-        'Las credenciales de Firebase aún no están configuradas en .env.local. Podés probar el panel abajo en modo local.'
-      );
+      setAuthError('El servicio de acceso no se encuentra disponible en este momento.');
       return;
     }
 
@@ -159,7 +149,7 @@ export default function AdminPage() {
         await sendSignInLinkToEmail(auth, email.trim(), actionCodeSettings);
         window.localStorage.setItem(EMAIL_LINK_STORAGE_KEY, email.trim());
         setResetNotice(
-          `Enviamos un vínculo de acceso directo a ${email.trim()}. Abrí el correo y tocá el enlace para ingresar sin contraseña.`
+          `Enviamos un vínculo de acceso directo a ${email.trim()}. Abrí el correo y tocá el enlace para ingresar.`
         );
       } else {
         await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -167,7 +157,7 @@ export default function AdminPage() {
     } catch {
       if (loginMode === 'email-link') {
         setAuthError(
-          'No se pudo enviar el vínculo de acceso. Verificá que el correo esté autorizado y que el dominio esté habilitado en Firebase Authentication.'
+          'No se pudo enviar el vínculo de acceso. Verificá que el correo ingresado esté autorizado.'
         );
       } else if (loginMode === 'confirm-link') {
         setAuthError(
@@ -179,7 +169,7 @@ export default function AdminPage() {
         setPendingEmailLinkUrl('');
         setLoginMode('email-link');
       } else {
-        setAuthError('Correo o contraseña incorrectos, o usuario no habilitado en Firebase Auth.');
+        setAuthError('Correo o contraseña incorrectos.');
       }
     } finally {
       setSigningIn(false);
@@ -194,7 +184,7 @@ export default function AdminPage() {
       return;
     }
     if (!isFirebaseConfigured) {
-      setAuthError('Configurá Firebase en .env.local para enviar correos de recuperación.');
+      setAuthError('El servicio de recuperación no se encuentra disponible.');
       return;
     }
     try {
@@ -218,13 +208,10 @@ export default function AdminPage() {
     setSaveMessage('');
     try {
       await saveSiteData(draft);
-      setSaveMessage('Cambios publicados correctamente.');
+      setSaveMessage('Cambios guardados correctamente.');
       setTimeout(() => setSaveMessage(''), 4000);
-    } catch (err) {
-      alert(
-        'Error al guardar en Firebase: verificá tu sesión y las reglas de Firestore. ' +
-          (err?.message || '')
-      );
+    } catch {
+      alert('No se pudieron guardar los cambios. Verificá tu conexión y volvé a intentarlo.');
     } finally {
       setSaving(false);
     }
@@ -380,19 +367,14 @@ export default function AdminPage() {
               </div>
             )}
 
-            {!isFirebaseConfigured && (
-              <div className="pt-4 border-t border-amber-200 space-y-3">
-                <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3 leading-relaxed">
-                  <strong>Entorno sin credenciales Firebase activas:</strong> Configurá tus claves
-                  en <code>.env.local</code> para habilitar Firebase Auth real en producción.
-                  Mientras tanto, podés abrir la vista previa local para probar la edición.
-                </p>
+            {!isFirebaseConfigured && isDevEnv && (
+              <div className="pt-4 border-t border-amber-200">
                 <button
                   type="button"
                   onClick={() => setLocalPreviewSession(true)}
                   className="w-full py-2.5 px-4 rounded-lg border-2 border-emerald-700 text-emerald-800 hover:bg-amber-50 transition-colors text-sm font-medium"
                 >
-                  Probar Panel en Modo Local
+                  Vista Previa Local
                 </button>
               </div>
             )}
@@ -429,9 +411,9 @@ export default function AdminPage() {
     },
     {
       id: 'seo',
-      label: 'SEO y Buscadores',
+      label: 'Posicionamiento',
       icon: Search,
-      help: 'Metadatos de indexación, tarjeta social OpenGraph y datos estructurados.',
+      help: 'Títulos, descripciones e imagen de vista previa para buscadores y redes.',
     },
     {
       id: 'inbox',
@@ -454,29 +436,17 @@ export default function AdminPage() {
               <h1 className="text-4xl font-serif text-white flex items-center">
                 Panel de Administración
                 <InfoTooltip
-                  title="Ruta Privada y No Indexada"
-                  text="Este panel no tiene ningún enlace visible en la web pública y está bloqueado para buscadores (noindex / robots.txt). Solo se accede ingresando directo a /admin con credenciales válidas."
+                  title="Gestión del sitio"
+                  text="Área privada para actualizar catálogo, precios, textos e imágenes del sitio y revisar los pedidos y consultas recibidos."
                 />
               </h1>
-              <p className="text-amber-200 text-sm mt-1">
-                {user?.email
-                  ? `Sesión activa: ${user.email}`
-                  : 'Modo demostración local (datos en navegador)'}
-              </p>
+              {user?.email && (
+                <p className="text-amber-200 text-sm mt-1">Sesión activa: {user.email}</p>
+              )}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="bg-emerald-800/90 border border-amber-400/60 px-3.5 py-2 rounded-lg text-xs text-amber-100 flex items-center gap-2">
-              <Database className="w-4 h-4 text-amber-300" />
-              <span>Documento único: {docSizeKb} KB / 1024 KB</span>
-              <InfoTooltip
-                align="right"
-                title="Consumo Ultra Bajo de Firebase"
-                text="Toda la configuración de portada, carrusel, SEO y catálogo convive en un único documento (app_data/public). Esto reduce las lecturas de cientos por visita a 1 sola lectura cacheada."
-              />
-            </div>
-
             <Link
               href="/ventas"
               target="_blank"
@@ -540,12 +510,10 @@ export default function AdminPage() {
             <div className="text-sm">
               {hasUnsavedChanges ? (
                 <span className="text-amber-800 font-medium">
-                  ● Tenés modificaciones pendientes de publicar.
+                  ● Tenés modificaciones pendientes de guardar.
                 </span>
               ) : (
-                <span className="text-gray-600">
-                  Todo sincronizado. Podés editar varias secciones y publicar todo junto en una sola operación.
-                </span>
+                <span className="text-gray-600">Todos los cambios están al día.</span>
               )}
             </div>
 
@@ -568,7 +536,7 @@ export default function AdminPage() {
                 className="bg-emerald-700 text-white px-6 py-2.5 rounded-lg hover:bg-emerald-800 disabled:opacity-50 transition-colors text-sm font-medium inline-flex items-center gap-2 shadow-sm"
               >
                 <Save className="w-4 h-4 text-amber-300" />
-                {saving ? 'Guardando...' : 'Guardar Todo en Firebase'}
+                {saving ? 'Guardando...' : 'Guardar Cambios'}
               </button>
             </div>
           </div>
@@ -589,9 +557,7 @@ export default function AdminPage() {
       {hasUnsavedChanges && activeTab !== 'inbox' && (
         <div className="fixed bottom-0 inset-x-0 z-40 bg-emerald-900 text-white border-t-4 border-amber-400 shadow-2xl">
           <div className="max-w-7xl mx-auto px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <p className="text-sm text-amber-100">
-              Tenés cambios sin publicar. Guardalos todos juntos en <strong>1 sola escritura</strong> de Firebase.
-            </p>
+            <p className="text-sm text-amber-100">Tenés modificaciones pendientes de guardar.</p>
             <div className="flex items-center gap-3 w-full sm:w-auto">
               <button
                 type="button"

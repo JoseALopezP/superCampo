@@ -164,20 +164,20 @@ export function AdminLandingTab({ draft, setDraft }) {
       {/* 1. HERO PRINCIPAL */}
       <div className="bg-white rounded-lg shadow-lg p-6 border-2 border-amber-200 space-y-4">
         <h2 className="text-2xl font-serif text-emerald-900 border-b border-amber-200 pb-3 flex items-center">
-          Portada Principal (Banner Hero)
+          Portada Principal
           <InfoTooltip
-            title="Bloque de apertura"
-            text="Sección inicial a ancho completo de la página principal; contiene el encabezado H1 para motores de búsqueda."
+            title="Encabezado de inicio"
+            text="Sección inicial a ancho completo que da la bienvenida en la página principal."
           />
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm text-gray-700 mb-1 flex items-center">
-              Título Principal (H1)
+              Título Principal
               <InfoTooltip
-                title="Encabezado primario"
-                text="Titular central de mayor jerarquía visual y semántica en la portada."
+                title="Titular central"
+                text="Título principal ubicado en el centro de la imagen de portada."
               />
             </label>
             <input
@@ -219,10 +219,10 @@ export function AdminLandingTab({ draft, setDraft }) {
           <div className="md:col-span-8 space-y-3">
             <div>
               <label className="block text-sm text-gray-700 mb-1 flex items-center">
-                Imagen de Fondo del Hero ({IMAGE_PRESETS.hero.label})
+                Imagen de Fondo ({IMAGE_PRESETS.hero.label})
                 <InfoTooltip
-                  title="Conversión panorámica automática"
-                  text="Redimensiona y recorta centrada cualquier foto subida a 1600 × 900 px en formato WebP liviano."
+                  title="Ajuste panorámico automático"
+                  text="Adapta y centra automáticamente la fotografía subida al formato horizontal de portada."
                 />
               </label>
               <div className="flex gap-2">
@@ -252,10 +252,10 @@ export function AdminLandingTab({ draft, setDraft }) {
 
             <div>
               <label className="block text-sm text-gray-700 mb-1 flex items-center">
-                Texto Alternativo de la Imagen (Alt SEO)
+                Descripción de la Imagen
                 <InfoTooltip
-                  title="Atributo alt"
-                  text="Descripción textual del contenido de la imagen utilizada por buscadores y lectores de pantalla."
+                  title="Descripción visual"
+                  text="Breve descripción de lo que muestra la fotografía para mejorar su identificación en buscadores."
                 />
               </label>
               <input
@@ -460,7 +460,7 @@ export function AdminLandingTab({ draft, setDraft }) {
 
               <div>
                 <label className="block text-sm text-gray-700 mb-1">
-                  Texto Alternativo SEO (Alt)
+                  Descripción de la Imagen
                 </label>
                 <input
                   type="text"
@@ -684,7 +684,7 @@ export function AdminLandingTab({ draft, setDraft }) {
           Sección Cobertura y Zonas Operativas
           <InfoTooltip
             title="Alcance geográfico"
-            text="Define las tarjetas de servicio logístico y las regiones operativas informadas tanto visualmente como en los metadatos geográficos."
+            text="Define las tarjetas de servicio logístico y el listado de provincias o zonas donde opera la empresa."
           />
         </h2>
 
