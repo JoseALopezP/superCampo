@@ -1,105 +1,123 @@
-# Configuración de Firebase para Super Campo
+# Configuración de Firebase — Super Campo
 
-Este proyecto está configurado para usar Firebase como base de datos. Sigue estos pasos para configurarlo:
+Esta guía detalla cómo conectar el proyecto con Firebase utilizando la arquitectura consolidada de **ultra bajo consumo** (3 documentos totales en Firestore + compresión WebP en Storage + autenticación Email/Contraseña para `/admin`).
 
-## 1. Crear un Proyecto en Firebase
+---
 
-1. Ve a [Firebase Console](https://console.firebase.google.com/)
-2. Haz clic en "Agregar proyecto"
-3. Sigue los pasos para crear tu proyecto
+## 1. Crear Proyecto y Servicios en Firebase Console
 
-## 2. Configurar Firestore Database
+1. Ingresá a [Firebase Console](https://console.firebase.google.com/) y creá un proyecto nuevo (ej. `super-campo-prod`).
+2. **Authentication**:
+   - Ir a **Build > Authentication > Comenzar**.
+   - En la pestaña **Sign-in method**, habilitar **Correo electrónico/contraseña**.
+   - En la pestaña **Users**, hacer clic en **Agregar usuario** y crear la cuenta del administrador (correo y contraseña con los que ingresará en `/admin`).
+3. **Firestore Database**:
+   - Ir a **Build > Firestore Database > Crear base de datos**.
+   - Elegir ubicación `southamerica-east1` (São Paulo, menor latencia para Argentina) en modo producción.
+4. **Storage**:
+   - Ir a **Build > Storage > Comenzar** para habilitar la subida de fotografías optimizadas en formato WebP.
 
-1. En el menú lateral, ve a **Build > Firestore Database**
-2. Haz clic en "Crear base de datos"
-3. Selecciona el modo de producción o prueba (recomendado: modo de prueba para desarrollo)
-4. Elige la ubicación (recomendado: southamerica-east1 para Argentina)
+---
 
-## 3. Configurar Storage
+## 2. Configurar Variables de Entorno
 
-1. En el menú lateral, ve a **Build > Storage**
-2. Haz clic en "Comenzar"
-3. Acepta las reglas de seguridad predeterminadas
+1. En **Configuración del proyecto > Tus aplicaciones**, registrar una aplicación Web (`</>`) y copiar las credenciales.
+2. Crear un archivo `.env.local` en la raíz del proyecto (usando `.env.example` como plantilla):
 
-## 4. Obtener las Credenciales
-
-1. Ve a **Configuración del proyecto** (ícono de engranaje)
-2. En la sección "Tus aplicaciones", haz clic en el ícono web `</>`
-3. Registra tu aplicación con un nombre (ej: "Super Campo Web")
-4. Copia las credenciales que te muestra Firebase
-
-## 5. Actualizar el Archivo de Configuración
-
-Abre el archivo `/src/app/firebase/config.ts` y reemplaza las credenciales:
-
-```typescript
-const firebaseConfig = {
-  apiKey: "tu-api-key-aqui",
-  authDomain: "tu-proyecto.firebaseapp.com",
-  projectId: "tu-proyecto-id",
-  storageBucket: "tu-proyecto.appspot.com",
-  messagingSenderId: "tu-messaging-sender-id",
-  appId: "tu-app-id"
-};
+```env
+NEXT_PUBLIC_FIREBASE_API_KEY=tu_api_key
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=tu-proyecto.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=tu-proyecto
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=tu-proyecto.firebasestorage.app
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=1234567890
+NEXT_PUBLIC_FIREBASE_APP_ID=1:1234567890:web:abcdef123456
+NEXT_PUBLIC_SITE_URL=https://supercampo.com.ar
 ```
 
-## 6. Estructura de la Base de Datos
+---
 
-El proyecto usará la siguiente estructura en Firestore:
+## 3. Estructura Consolidada de Firestore (Bajo Consumo)
 
-### Colección: `products`
+El sistema utiliza únicamente la colección `app_data` con **3 documentos**:
 
-Cada documento representa un producto con los siguientes campos:
+| Documento | Lectura pública | Escritura pública | Contenido |
+| :--- | :--- | :--- | :--- |
+| `app_data/public` | Sí (cacheada en SSR y sesión) | Solo descuento controlado de `shop.products` en compra | Todo el contenido de portada, carrusel, SEO, medios de contacto y catálogo de productos |
+| `app_data/orders` | **No** (solo Admin autenticado) | Solo anexar nuevo pedido (`arrayUnion`) | Historial consolidado de pedidos online |
+| `app_data/inquiries` | **No** (solo Admin autenticado) | Solo anexar nueva consulta (`arrayUnion`) | Consultas del formulario de contacto con medio preferido |
 
-```
-{
-  name: string,          // Nombre del producto
-  description: string,   // Descripción del producto
-  price: number,         // Precio en pesos argentinos
-  stock: number,         // Cantidad disponible
-  image: string          // URL de la imagen (puede ser de Storage o externa)
-}
-```
+---
 
-## 7. Modo Sin Conexión
+## 4. Reglas de Seguridad de Firestore (Producción)
 
-Si no configuras Firebase, el sistema funcionará con datos de ejemplo almacenados localmente. Los cambios no se guardarán entre sesiones.
+En **Firestore Database > Reglas**, pegar y publicar:
 
-## 8. Reglas de Seguridad Recomendadas
-
-### Firestore Rules
-
-```
+```javascript
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Permitir lectura a todos
-    match /products/{product} {
+
+    // 1. Documento único del sitio público y catálogo
+    match /app_data/public {
       allow read: if true;
-      // Solo permitir escritura si tienes autenticación configurada
       allow write: if request.auth != null;
+
+      // Permitir descuento de stock únicamente sobre shop.products durante una compra
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shop', 'updatedAt'])
+        && request.resource.data.shop.diff(resource.data.shop).affectedKeys().hasOnly(['products']);
+    }
+
+    // 2. Documento consolidado de pedidos (privado para lectura, append-only para compradores)
+    match /app_data/orders {
+      allow read, delete: if request.auth != null;
+      allow create: if request.auth != null
+        || (request.resource.data.keys().hasOnly(['items', 'updatedAt'])
+            && request.resource.data.items.size() == 1);
+      allow update: if request.auth != null
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'updatedAt'])
+            && request.resource.data.items.size() == resource.data.items.size() + 1
+            && request.resource.data.items.hasAll(resource.data.items));
+    }
+
+    // 3. Documento consolidado de consultas (privado para lectura, append-only para visitantes)
+    match /app_data/inquiries {
+      allow read, delete: if request.auth != null;
+      allow create: if request.auth != null
+        || (request.resource.data.keys().hasOnly(['items', 'updatedAt'])
+            && request.resource.data.items.size() == 1);
+      allow update: if request.auth != null
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'updatedAt'])
+            && request.resource.data.items.size() == resource.data.items.size() + 1
+            && request.resource.data.items.hasAll(resource.data.items));
     }
   }
 }
 ```
 
-### Storage Rules
+---
 
-```
+## 5. Reglas de Seguridad de Firebase Storage
+
+En **Storage > Reglas**, pegar y publicar:
+
+```javascript
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    match /products/{allPaths=**} {
+    match /{folder}/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if request.auth != null
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
     }
   }
 }
 ```
 
-## Notas Importantes
+---
 
-- La página de administración (`/admin`) no tiene link en el menú principal por seguridad
-- Accede directamente escribiendo la URL: `https://tu-dominio.com/admin`
-- Se recomienda agregar autenticación de Firebase para proteger la página de admin en producción
-- Los productos iniciales se mostrarán automáticamente si Firebase está configurado correctamente
+## 6. Acceso al Panel de Administración
+
+- Ingresar directamente a `https://tu-dominio.com/admin` (no existe ningún botón visible en la web pública).
+- Iniciar sesión con el correo y contraseña dados de alta en **Firebase Authentication**.
+- Al guardar por primera vez en cualquiera de las pestañas, se inicializará automáticamente el documento `app_data/public` en Firestore.

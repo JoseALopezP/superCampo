@@ -1,179 +1,479 @@
 "use client";
-import { useState } from 'react';
-import { useProducts } from '@/context/ProductContext';
-import { Plus, Edit2, Trash2, Save, X } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut,
+} from 'firebase/auth';
+import {
+  Lock,
+  LogOut,
+  Save,
+  RotateCcw,
+  Package,
+  LayoutTemplate,
+  PhoneCall,
+  Search,
+  Inbox,
+  Sprout,
+  CheckCircle,
+  Database,
+  ExternalLink,
+} from 'lucide-react';
+import Link from 'next/link';
+import { auth, isFirebaseConfigured } from '@/firebase/config';
+import { useSite } from '@/context/SiteContext';
+import { InfoTooltip } from '@/components/common/InfoTooltip';
+import { AdminCatalogTab } from '@/components/admin/AdminCatalogTab';
+import { AdminLandingTab } from '@/components/admin/AdminLandingTab';
+import { AdminContactTab } from '@/components/admin/AdminContactTab';
+import { AdminSeoTab } from '@/components/admin/AdminSeoTab';
+import { AdminInboxTab } from '@/components/admin/AdminInboxTab';
 
-export default function Admin() {
-  const { products, addProduct, updateProduct, deleteProduct, loading } = useProducts();
-  const [isAdding, setIsAdding] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-  const [imageFile, setImageFile] = useState(null);
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    price: 0,
-    stock: 0,
-    image: '',
-  });
+export default function AdminPage() {
+  const { siteData, refreshSiteData, saveSiteData } = useSite();
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const [user, setUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(isFirebaseConfigured);
+  const [localPreviewSession, setLocalPreviewSession] = useState(false);
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [resetNotice, setResetNotice] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
+
+  const [activeTab, setActiveTab] = useState('catalog');
+  const [draft, setDraft] = useState(siteData);
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
+
+  useEffect(() => {
+    if (!isFirebaseConfigured) {
+      setAuthChecking(false);
+      return;
+    }
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      setAuthChecking(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    setDraft(siteData);
+  }, [siteData]);
+
+  const isAuthenticated = isFirebaseConfigured ? Boolean(user) : localPreviewSession;
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      refreshSiteData().then((fresh) => {
+        if (fresh) setDraft(fresh);
+      });
+    }
+  }, [isAuthenticated]);
+
+  const hasUnsavedChanges = useMemo(() => {
+    return JSON.stringify(draft) !== JSON.stringify(siteData);
+  }, [draft, siteData]);
+
+  const docSizeKb = useMemo(() => {
     try {
-      if (editingId !== null) {
-        await updateProduct(editingId, formData, imageFile || undefined);
-        setEditingId(null);
-      } else {
-        await addProduct(formData, imageFile || undefined);
-        setIsAdding(false);
-      }
-      setFormData({ name: '', description: '', price: 0, stock: 0, image: '' });
-      setImageFile(null);
-    } catch (error) {
-      alert('Error al guardar el producto.');
+      const bytes = new Blob([JSON.stringify(draft)]).size;
+      return (bytes / 1024).toFixed(1);
+    } catch {
+      return '0.0';
+    }
+  }, [draft]);
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    setResetNotice('');
+
+    if (!isFirebaseConfigured) {
+      setAuthError(
+        'Las credenciales de Firebase aún no están configuradas en .env.local. Podés probar el panel abajo en modo local.'
+      );
+      return;
+    }
+
+    setSigningIn(true);
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+    } catch {
+      setAuthError('Correo o contraseña incorrectos, o usuario no habilitado en Firebase Auth.');
+    } finally {
+      setSigningIn(false);
     }
   };
 
-  const handleEdit = (product) => {
-    setEditingId(product.id);
-    setFormData({
-      name: product.name,
-      description: product.description,
-      price: product.price,
-      stock: product.stock,
-      image: product.image,
-    });
+  const handlePasswordReset = async () => {
+    setAuthError('');
+    setResetNotice('');
+    if (!email.trim()) {
+      setAuthError('Ingresá tu correo arriba para enviarte el enlace de recuperación.');
+      return;
+    }
+    if (!isFirebaseConfigured) {
+      setAuthError('Configurá Firebase en .env.local para enviar correos de recuperación.');
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      setResetNotice('Enviamos un correo con instrucciones para restablecer tu contraseña.');
+    } catch {
+      setAuthError('No se pudo enviar el correo de recuperación. Verificá la dirección ingresada.');
+    }
   };
 
-  const handleCancel = () => {
-    setIsAdding(false);
-    setEditingId(null);
-    setImageFile(null);
-    setFormData({ name: '', description: '', price: 0, stock: 0, image: '' });
+  const handleLogout = async () => {
+    if (isFirebaseConfigured) {
+      await signOut(auth);
+    } else {
+      setLocalPreviewSession(false);
+    }
   };
+
+  const handleSaveAll = async () => {
+    setSaving(true);
+    setSaveMessage('');
+    try {
+      await saveSiteData(draft);
+      setSaveMessage('Cambios publicados correctamente.');
+      setTimeout(() => setSaveMessage(''), 4000);
+    } catch (err) {
+      alert(
+        'Error al guardar en Firebase: verificá tu sesión y las reglas de Firestore. ' +
+          (err?.message || '')
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDiscard = () => {
+    if (!confirm('¿Descartar todos los cambios no guardados?')) return;
+    setDraft(siteData);
+  };
+
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-amber-50 to-white flex items-center justify-center">
+        <p className="text-xl font-serif text-emerald-900">Verificando acceso...</p>
+      </div>
+    );
+  }
+
+  // PANTALLA DE LOGIN PROTEGIDA CON EL MISMO LENGUAJE DE DISEÑO
+  if (!isAuthenticated) {
+    return (
+      <main className="min-h-screen bg-gradient-to-b from-amber-50 to-white flex items-center justify-center px-6 py-16">
+        <div className="w-full max-w-md bg-white rounded-lg shadow-2xl border-2 border-amber-200 overflow-hidden">
+          <div className="bg-emerald-900 text-white p-8 text-center border-b-4 border-amber-400">
+            <div className="flex justify-center mb-3">
+              <div className="bg-emerald-800 p-3.5 rounded-full border border-amber-400">
+                <Lock className="w-8 h-8 text-amber-300" />
+              </div>
+            </div>
+            <h1 className="text-3xl font-serif text-white">Acceso Administrativo</h1>
+            <p className="text-sm text-amber-200 mt-1">
+              Gestión interna de Super Campo
+            </p>
+          </div>
+
+          <div className="p-8 space-y-5">
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label htmlFor="admin-email" className="block text-sm text-gray-700 mb-1.5">
+                  Correo Electrónico
+                </label>
+                <input
+                  id="admin-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@supercampo.com.ar"
+                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="admin-password" className="block text-sm text-gray-700 mb-1.5">
+                  Contraseña
+                </label>
+                <input
+                  id="admin-password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-emerald-600 focus:outline-none"
+                />
+              </div>
+
+              {authError && (
+                <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-3">
+                  {authError}
+                </div>
+              )}
+
+              {resetNotice && (
+                <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm rounded-lg p-3">
+                  {resetNotice}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={signingIn}
+                className="w-full bg-emerald-700 text-white py-3.5 rounded-lg hover:bg-emerald-800 disabled:opacity-60 transition-colors font-medium text-lg"
+              >
+                {signingIn ? 'Ingresando...' : 'Iniciar Sesión'}
+              </button>
+            </form>
+
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={handlePasswordReset}
+                className="text-sm text-emerald-800 hover:text-emerald-950 underline"
+              >
+                ¿Olvidaste tu contraseña?
+              </button>
+            </div>
+
+            {!isFirebaseConfigured && (
+              <div className="pt-4 border-t border-amber-200 space-y-3">
+                <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3 leading-relaxed">
+                  <strong>Entorno sin credenciales Firebase activas:</strong> Configurá tus claves
+                  en <code>.env.local</code> para habilitar Firebase Auth real en producción.
+                  Mientras tanto, podés abrir la vista previa local para probar la edición.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setLocalPreviewSession(true)}
+                  className="w-full py-2.5 px-4 rounded-lg border-2 border-emerald-700 text-emerald-800 hover:bg-amber-50 transition-colors text-sm font-medium"
+                >
+                  Probar Panel en Modo Local
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  const tabs = [
+    {
+      id: 'catalog',
+      label: 'Catálogo y Stock',
+      icon: Package,
+      help: 'Agregá o editá semillas en venta, precios, presentaciones y stock.',
+    },
+    {
+      id: 'landing',
+      label: 'Portada y Carrusel',
+      icon: LayoutTemplate,
+      help: 'Modificá fotos y textos de la página principal y agregá o quitá muestras del carrusel.',
+    },
+    {
+      id: 'contact',
+      label: 'Contacto y Marca',
+      icon: PhoneCall,
+      help: 'Definí qué medios de contacto admitís en el desplegable, WhatsApp receptor de pedidos, teléfonos y redes.',
+    },
+    {
+      id: 'seo',
+      label: 'SEO y Google',
+      icon: Search,
+      help: 'Optimizá títulos, descripciones, imagen para WhatsApp y datos estructurados para buscadores.',
+    },
+    {
+      id: 'inbox',
+      label: 'Pedidos y Consultas',
+      icon: Inbox,
+      help: 'Revisá compras confirmadas y consultas del formulario con el medio de contacto preferido por cada persona.',
+    },
+  ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-amber-50 to-white">
-      <div className="max-w-7xl mx-auto px-6 py-12">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-5xl mb-2 text-emerald-900 font-serif">Control de Stock</h1>
-            <p className="text-xl text-gray-700">Gestiona el inventario</p>
+    <main className="min-h-screen bg-gradient-to-b from-amber-50 to-white pb-24">
+      {/* Cabecera del Panel Admin */}
+      <section className="bg-emerald-900 text-white py-8 border-b-4 border-amber-400">
+        <div className="max-w-7xl mx-auto px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className="bg-emerald-800 p-3 rounded-lg border border-amber-400 mt-1">
+              <Sprout className="w-8 h-8 text-amber-300" />
+            </div>
+            <div>
+              <h1 className="text-4xl font-serif text-white flex items-center">
+                Panel de Administración
+                <InfoTooltip
+                  title="Ruta Privada y No Indexada"
+                  text="Este panel no tiene ningún enlace visible en la web pública y está bloqueado para buscadores (noindex / robots.txt). Solo se accede ingresando directo a /admin con credenciales válidas."
+                />
+              </h1>
+              <p className="text-amber-200 text-sm mt-1">
+                {user?.email
+                  ? `Sesión activa: ${user.email}`
+                  : 'Modo demostración local (datos en navegador)'}
+              </p>
+            </div>
           </div>
-          <button
-            onClick={() => setIsAdding(true)}
-            className="bg-emerald-700 text-white px-6 py-3 rounded flex items-center gap-2 hover:bg-emerald-800 transition-colors"
-          >
-            <Plus className="w-5 h-5" />
-            Agregar Producto
-          </button>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="bg-emerald-800/90 border border-amber-400/60 px-3.5 py-2 rounded-lg text-xs text-amber-100 flex items-center gap-2">
+              <Database className="w-4 h-4 text-amber-300" />
+              <span>Documento único: {docSizeKb} KB / 1024 KB</span>
+              <InfoTooltip
+                align="right"
+                title="Consumo Ultra Bajo de Firebase"
+                text="Toda la configuración de portada, carrusel, SEO y catálogo convive en un único documento (app_data/public). Esto reduce las lecturas de cientos por visita a 1 sola lectura cacheada."
+              />
+            </div>
+
+            <Link
+              href="/ventas"
+              target="_blank"
+              className="px-4 py-2 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-amber-200 text-sm inline-flex items-center gap-1.5 transition-colors"
+            >
+              <span>Ver Tienda</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="px-4 py-2 rounded-lg border border-amber-300/60 hover:bg-emerald-800 text-white text-sm inline-flex items-center gap-1.5 transition-colors"
+            >
+              <LogOut className="w-4 h-4 text-amber-300" />
+              Salir
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div className="max-w-7xl mx-auto px-6 pt-8">
+        {/* Navegación por Pestañas con ayuda en hover */}
+        <div className="bg-white rounded-lg shadow-md border-2 border-amber-200 p-2 mb-8 flex flex-wrap gap-2">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <div key={tab.id} className="flex items-center">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-4 py-2.5 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors ${
+                    isActive
+                      ? 'bg-emerald-800 text-white shadow'
+                      : 'text-emerald-950 hover:bg-amber-50'
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-amber-300' : 'text-emerald-700'}`} />
+                  <span>{tab.label}</span>
+                </button>
+                <span className="pr-2">
+                  <InfoTooltip title={tab.label} text={tab.help} />
+                </span>
+              </div>
+            );
+          })}
         </div>
 
-        {(isAdding || editingId !== null) && (
-          <div className="bg-white rounded-lg shadow-lg p-8 mb-8 border-2 border-emerald-200">
-            <h2 className="text-2xl text-emerald-900 font-serif mb-6">
-              {editingId !== null ? 'Editar Producto' : 'Nuevo Producto'}
-            </h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm mb-2 text-gray-700">Nombre</label>
-                <input
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:border-emerald-500"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm mb-2 text-gray-700">Descripción</label>
-                <textarea
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:border-emerald-500 h-24 resize-none"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm mb-2 text-gray-700">Precio (ARS)</label>
-                  <input
-                    type="number"
-                    value={formData.price}
-                    onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:border-emerald-500"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm mb-2 text-gray-700">Stock (bolsas)</label>
-                  <input
-                    type="number"
-                    value={formData.stock}
-                    onChange={(e) => setFormData({ ...formData, stock: parseInt(e.target.value) })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:border-emerald-500"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm mb-2 text-gray-700">Subir imagen</label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      setImageFile(file);
-                      setFormData({ ...formData, image: URL.createObjectURL(file) });
-                    }
-                  }}
-                  className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div className="flex gap-4 pt-4">
-                <button type="submit" className="flex-1 bg-emerald-700 text-white py-3 rounded flex items-center justify-center gap-2">
-                  <Save className="w-5 h-5" /> {editingId !== null ? 'Guardar' : 'Agregar'}
-                </button>
-                <button type="button" onClick={handleCancel} className="px-6 bg-gray-300 text-gray-700 py-3 rounded">
-                  Cancelar
-                </button>
-              </div>
-            </form>
+        {/* Aviso de guardado exitoso */}
+        {saveMessage && (
+          <div className="mb-6 bg-emerald-50 border-2 border-emerald-300 text-emerald-900 px-5 py-3.5 rounded-lg flex items-center gap-2.5 shadow-sm">
+            <CheckCircle className="w-5 h-5 text-emerald-700 flex-shrink-0" />
+            <span className="font-medium">{saveMessage}</span>
           </div>
         )}
 
-        <div className="bg-white rounded-lg shadow-lg overflow-hidden border-2 border-amber-200">
-          <table className="w-full">
-            <thead className="bg-emerald-800 text-white">
-              <tr>
-                <th className="px-6 py-4 text-left">Producto</th>
-                <th className="px-6 py-4 text-right">Precio</th>
-                <th className="px-6 py-4 text-center">Stock</th>
-                <th className="px-6 py-4 text-center">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {products.map((product) => (
-                <tr key={product.id} className="bg-white hover:bg-amber-50">
-                  <td className="px-6 py-4">{product.name}</td>
-                  <td className="px-6 py-4 text-right">${product.price.toLocaleString('es-AR')}</td>
-                  <td className="px-6 py-4 text-center">{product.stock}</td>
-                  <td className="px-6 py-4">
-                    <div className="flex justify-center gap-2">
-                      <button onClick={() => handleEdit(product)} className="p-2 text-blue-600"><Edit2 className="w-5 h-5" /></button>
-                      <button onClick={() => deleteProduct(product.id)} className="p-2 text-red-600"><Trash2 className="w-5 h-5" /></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {/* Barra superior de publicación si hay cambios o botón permanente */}
+        {activeTab !== 'inbox' && (
+          <div className="mb-6 bg-white rounded-lg shadow border-2 border-amber-200 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-sm">
+              {hasUnsavedChanges ? (
+                <span className="text-amber-800 font-medium">
+                  ● Tenés modificaciones pendientes de publicar.
+                </span>
+              ) : (
+                <span className="text-gray-600">
+                  Todo sincronizado. Podés editar varias secciones y publicar todo junto en una sola operación.
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3">
+              {hasUnsavedChanges && (
+                <button
+                  type="button"
+                  onClick={handleDiscard}
+                  disabled={saving}
+                  className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 text-sm inline-flex items-center gap-1.5"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Descartar
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleSaveAll}
+                disabled={saving || !hasUnsavedChanges}
+                className="bg-emerald-700 text-white px-6 py-2.5 rounded-lg hover:bg-emerald-800 disabled:opacity-50 transition-colors text-sm font-medium inline-flex items-center gap-2 shadow-sm"
+              >
+                <Save className="w-4 h-4 text-amber-300" />
+                {saving ? 'Guardando...' : 'Guardar Todo en Firebase'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Contenido de la Pestaña Activa */}
+        {activeTab === 'catalog' && <AdminCatalogTab draft={draft} setDraft={setDraft} />}
+        {activeTab === 'landing' && <AdminLandingTab draft={draft} setDraft={setDraft} />}
+        {activeTab === 'contact' && <AdminContactTab draft={draft} setDraft={setDraft} />}
+        {activeTab === 'seo' && <AdminSeoTab draft={draft} setDraft={setDraft} />}
+        {activeTab === 'inbox' && <AdminInboxTab />}
       </div>
-    </div>
+
+      {/* Barra inferior flotante cuando hay cambios sin guardar */}
+      {hasUnsavedChanges && activeTab !== 'inbox' && (
+        <div className="fixed bottom-0 inset-x-0 z-40 bg-emerald-900 text-white border-t-4 border-amber-400 shadow-2xl">
+          <div className="max-w-7xl mx-auto px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p className="text-sm text-amber-100">
+              Tenés cambios sin publicar. Guardalos todos juntos en <strong>1 sola escritura</strong> de Firebase.
+            </p>
+            <div className="flex items-center gap-3 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={handleDiscard}
+                disabled={saving}
+                className="flex-1 sm:flex-initial px-4 py-2 rounded-lg border border-amber-300 text-amber-100 hover:bg-emerald-800 text-sm"
+              >
+                Descartar
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveAll}
+                disabled={saving}
+                className="flex-1 sm:flex-initial bg-amber-400 text-emerald-950 font-semibold px-6 py-2 rounded-lg hover:bg-amber-300 transition-colors flex items-center justify-center gap-2 text-sm shadow"
+              >
+                <Save className="w-4 h-4" />
+                {saving ? 'Publicando...' : 'Publicar Cambios Ahora'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
   );
 }

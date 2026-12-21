@@ -1,13 +1,14 @@
 "use client";
-import { ProductProvider } from "@/context/ProductContext";
-import { CartProvider } from "@/context/CartContext";
+import { SiteProvider } from '@/context/SiteContext';
+import { CartProvider } from '@/context/CartContext';
 
-export function Providers({ children }) {
+export function Providers({ children, initialSiteData, initialFromFirestore }) {
   return (
-    <ProductProvider>
-      <CartProvider>
-        {children}
-      </CartProvider>
-    </ProductProvider>
+    <SiteProvider
+      initialSiteData={initialSiteData}
+      initialFromFirestore={initialFromFirestore}
+    >
+      <CartProvider>{children}</CartProvider>
+    </SiteProvider>
   );
 }

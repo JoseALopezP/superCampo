@@ -1,21 +1,14 @@
-name: Deploy Vite Project
+name: Verify Next.js Build
 
 on:
   push:
     branches: ["main"]
+  pull_request:
+    branches: ["main"]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
-
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -28,22 +21,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        # Esto instala node_modules en el servidor de GitHub
         run: npm install
 
-      - name: Build
-        # Esto genera la carpeta /dist que sí funciona en el navegador
+      - name: Build Next.js application
         run: npm run build
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          # ¡IMPORTANTE! Aquí le decimos que suba la carpeta de salida, no todo el repo
-          path: './dist'
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
